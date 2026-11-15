@@ -88,6 +88,8 @@ Integration:
   exchange   Exchange repositories: git repositories of bundles, for transport and review.
   forge      GitHub / Gitea / Forgejo / Gogs: authentication and pull requests.
   secret     Secrets (tokens) from pass-like commands, 0600 files, or the environment.
+  browser    The web browser: the wckb-connector add-on, and connecting it to kb here or on another
+             computer.
 
 Finding the right command:
   cli        The command line itself: find the commands for a task, show the command tree.
@@ -216,6 +218,9 @@ Options:
                                   dataset, a git repository or filesystem tree described here) the
                                   source takes it in: datalad save, git commit.
   --no-guess                      Don't look for metadata in the files or at arXiv.
+  --default KEY=VALUE             A field's value when neither the options nor the metadata found
+                                  give it (repeatable; values as --set), e.g. --default
+                                  doctype=other --default 'creators=["example.org"]'.
   --spider                        URL is a web document of many pages (a user guide, a manual): read
                                   it and the pages it links to within its scope, each a document
                                   part-of one for the whole; --target lays out their self-contained
@@ -2501,6 +2506,146 @@ Usage: kb secret test [OPTIONS] SPEC
 
   Resolve SPEC and show where it came from, masked: cmd:pass show NAME | file:PATH | env:VAR |
   value:...
+
+Options:
+  -h, --help  Show this message and exit.
+```
+
+## kb browser
+
+```
+Usage: kb browser [OPTIONS] COMMAND [ARGS]...
+
+  The web browser: the wckb-connector add-on, and connecting it to kb here or on another computer.
+
+Options:
+  -h, --help  Show this message and exit.
+
+Commands:
+  install    Connect Firefox to kb: the native messaging host, its route, and the wckb-connector
+             add-on.
+  status     What connects Firefox to kb: the native host, the route (tried), and the add-on in each
+             profile.
+  pack       Write the wckb-connector add-on as a file (.xpi), to install from Firefox.
+  serve      Answer the add-on's requests here, for a browser on another computer.
+  uninstall  Disconnect Firefox from kb: remove the native host and its manifest, and the add-on kb
+             put in a profile.
+```
+
+## kb browser install
+
+```
+Usage: kb browser install [OPTIONS]
+
+  Connect Firefox to kb: the native messaging host, its route, and the wckb-connector add-on.
+
+  Firefox runs the native host for the add-on, and only for it. The host answers here (route local)
+  or relays to kb on another computer: over an SSH login (route ssh://HOST: keys or an agent,
+  nothing typed), or to a socket forwarded by ssh -L from one where kb browser serve listens there
+  (unix:PATH, or tcp://HOST:PORT with a token). The add-on is put in a Firefox profile, where
+  Firefox finds it when next started and asks to enable it. Firefox installs only add-ons Mozilla
+  signed: an unsigned one can be tried for a session (about:debugging, Load Temporary Add-on), or
+  kept in Developer Edition, Nightly or ESR (xpinstall.signatures.required false). Run it again to
+  change the route.
+
+    kb browser install                                   # the store is on this computer
+    kb browser install --route ssh://me@lab.example.org --remote-kb '~/.local/bin/kb'
+    kb browser install --route unix:/run/user/1000/kb-lab.sock --no-addon
+
+Options:
+  --route ROUTE        Where the store is: local (this computer: the default),
+                       ssh://[USER@]HOST[:PORT] (kb runs there over SSH), unix:PATH or
+                       tcp://HOST:PORT (a socket forwarded by ssh -L to kb browser serve there).
+                       Kept from before unless given.
+  --remote-kb COMMAND  ssh: the kb command on the remote host (default: kb), e.g. ~/.local/bin/kb.
+  --ssh-option OPT     ssh: an option for ssh (repeatable), e.g. -oControlMaster=auto.
+  --token SPEC         tcp: the secret spec of the server's token, e.g. file:~/.config/kb/browser-
+                       token (see kb secret test).
+  --profile NAME|DIR   The Firefox profile to put the add-on in (default: the default profile).
+  --xpi FILE           Put this add-on file in the profile (a signed one), not one packed from kb's
+                       copy.
+  --no-addon           Only connect: the add-on is installed from Firefox (see kb browser pack).
+  --no-test            Don't try the route afterwards.
+  -h, --help           Show this message and exit.
+```
+
+## kb browser status
+
+```
+Usage: kb browser status [OPTIONS]
+
+  What connects Firefox to kb: the native host, the route (tried), and the add-on in each profile.
+
+Options:
+  --context NAME  Also ask kb about this store context.
+  --url URL       Also ask whether the store holds this URL (with --context).
+  --profile NAME  Only this Firefox profile.
+  --no-test       Don't try the route.
+  --json
+  -h, --help      Show this message and exit.
+```
+
+## kb browser pack
+
+```
+Usage: kb browser pack [OPTIONS]
+
+  Write the wckb-connector add-on as a file (.xpi), to install from Firefox.
+
+  Firefox: Add-ons and themes, the gear, Install Add-on From File (or --open). Release Firefox wants
+  it signed by Mozilla; kb browser install --help says what else works. kb browser install --no-
+  addon still sets up kb's side.
+
+Options:
+  -o, --output PATH  The file (or directory) to write.
+  --open             Then hand it to Firefox, which asks whether to install it.
+  -h, --help         Show this message and exit.
+```
+
+## kb browser serve
+
+```
+Usage: kb browser serve [OPTIONS]
+
+  Answer the add-on's requests here, for a browser on another computer.
+
+  Run it where the store is, and forward its socket to the browser's computer with ssh -L; there, kb
+  browser install --route unix:PATH (or tcp://HOST:PORT). An ssh route needs no server: it runs kb
+  browser serve --stdio itself.
+
+    kb browser serve                                    # here, on a Unix socket
+    ssh -N -L /run/user/1000/kb-lab.sock:/run/user/1000/kb/browser.sock lab   # on the browser's computer
+
+Options:
+  --stdio             On stdin and stdout (what an ssh route runs).
+  --socket PATH       On this Unix socket (default: $XDG_RUNTIME_DIR/kb/browser.sock), only you may
+                      use.
+  --listen HOST:PORT  On a TCP address instead, e.g. 127.0.0.1:7766; clients give a token.
+  --token SPEC        With --listen: the token's secret spec (default: browser.token, else
+                      ~/.config/kb/browser-token, made if missing).
+  -h, --help          Show this message and exit.
+```
+
+## kb browser uninstall
+
+```
+Usage: kb browser uninstall [OPTIONS]
+
+  Disconnect Firefox from kb: remove the native host and its manifest, and the add-on kb put in a
+  profile.
+
+Options:
+  --profile NAME|DIR  The Firefox profile to take the add-on from (default: the default).
+  --keep-addon        Leave the add-on in the profile.
+  -h, --help          Show this message and exit.
+```
+
+## kb browser host
+
+```
+Usage: kb browser host [OPTIONS] [ARGS]...
+
+  The native messaging host: Firefox runs it (ARGS: the manifest's path and the add-on's ID).
 
 Options:
   -h, --help  Show this message and exit.

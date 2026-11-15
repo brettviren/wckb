@@ -106,7 +106,7 @@ SECTIONS = [
     ("Moving knowledge between stores", ["push", "pull", "sync"]),
     ("Commands by thing (kb THING --help)", ["item", "rendition", "artifact", "asset", "source", "kset", "edge", "bundle",
                                              "inbox", "view", "data", "policy", "store"]),
-    ("Integration", ["exchange", "forge", "secret"]),
+    ("Integration", ["exchange", "forge", "secret", "browser"]),
     ("Finding the right command", ["cli"]),
     ("With an LLM (optional: wckb[llm])", ["llm"]),
 ]
@@ -227,6 +227,8 @@ exchange_hooks_grp = group("hooks", "Install or remove kb's checks in a reposito
 forge_grp = group("forge", "GitHub / Gitea / Forgejo / Gogs: authentication and pull requests.")
 pr_grp = group("pr", "Pull requests on a forge repository.", forge_grp)
 secret_grp = group("secret", "Secrets (tokens) from pass-like commands, 0600 files, or the environment.")
+browser_grp = group("browser", "The web browser: the wckb-connector add-on, and connecting it to kb here or on "
+                               "another computer.", order=["install", "status", "pack", "serve", "uninstall"])
 cli_grp = group("cli", "The command line itself: find the commands for a task, show the command tree.",
                 order=["search", "tree"])
 
@@ -561,6 +563,9 @@ def new_cmd(c, kind, text, text_file, slug, from_json, json_out, via, **kw):
               help="Copy the file(s) here (a directory: one that exists, or a path ending in /; else the new file's path). In a source (a DataLad dataset, a "
                    "git repository or filesystem tree described here) the source takes it in: datalad save, git commit.")
 @click.option("--no-guess", is_flag=True, help="Don't look for metadata in the files or at arXiv.")
+@click.option("--default", "defaults", multiple=True, metavar="KEY=VALUE",
+              help="A field's value when neither the options nor the metadata found give it (repeatable; values "
+                   "as --set), e.g. --default doctype=other --default 'creators=[\"example.org\"]'.")
 @click.option("--spider", is_flag=True,
               help="URL is a web document of many pages (a user guide, a manual): read it and the pages it links to "
                    "within its scope, each a document part-of one for the whole; --target lays out their "
@@ -582,7 +587,7 @@ def new_cmd(c, kind, text, text_file, slug, from_json, json_out, via, **kw):
 @click.option("--json", "json_out", is_flag=True)
 @pass_ctx
 def add_cmd(c, sources, kind, note_text, mode, cas_name, url, no_fetch, supersedes, extract, page, force, target,
-            no_guess, spider, scope, exclude, mirror_files, max_pages, delay, insecure, json_out, via, **kw):
+            no_guess, defaults, spider, scope, exclude, mirror_files, max_pages, delay, insecure, json_out, via, **kw):
     """Add files or URLs as a new primary item (default kind: document).
 
     Metadata is looked for in what is added, and given options override
@@ -604,20 +609,21 @@ def add_cmd(c, sources, kind, note_text, mode, cas_name, url, no_fetch, supersed
     from . import content
     with content.no_check_certificate(insecure):
         _add(c, sources, kind, note_text, mode, cas_name, url, no_fetch, supersedes, extract, page, force, target,
-             no_guess, spider, scope, exclude, mirror_files, max_pages, delay, json_out, via, **kw)
+             no_guess, defaults, spider, scope, exclude, mirror_files, max_pages, delay, json_out, via, **kw)
 
 
 def _add(c, sources, kind, note_text, mode, cas_name, url, no_fetch, supersedes, extract, page, force, target,
-         no_guess, spider, scope, exclude, mirror_files, max_pages, delay, json_out, via, **kw):
+         no_guess, defaults, spider, scope, exclude, mirror_files, max_pages, delay, json_out, via, **kw):
     from . import authoring, transforms
     kb = c.kb
     fields = _fields(kw)
+    defaults = authoring.parse_set(defaults)
     if supersedes:
         fields["supersedes"] = [kb.get(supersedes).id]
     if spider:
         return _add_spider(kb, sources, kind, note_text, url, no_fetch, fields, scope=scope, exclude=exclude,
                            max_pages=max_pages, delay=delay, target=target, page=page, extract=extract,
-                           mirror_files=mirror_files,
+                           mirror_files=mirror_files, defaults=defaults,
                            mode=mode, cas_name=cas_name, force=force, via=via, json_out=json_out)
     if scope or exclude or mirror_files:
         raise KBError("--scope, --exclude and --mirror go with --spider")
@@ -631,7 +637,8 @@ def _add(c, sources, kind, note_text, mode, cas_name, url, no_fetch, supersedes,
     if not sources:
         raise KBError("nothing to add: give files or URLs, or --note TEXT")
     rec = authoring.add(kb, kind, list(sources), fields, mode=mode, cas_name=cas_name, url=url,
-                        fetch=not no_fetch, force=force, via=via, target=target, guess=not no_guess)
+                        fetch=not no_fetch, force=force, via=via, target=target, guess=not no_guess,
+                        defaults=defaults)
     if extract:
         made, failed = transforms.extract_missing(kb, rec)
         for r in made:
@@ -2856,6 +2863,162 @@ def secret_test_cmd(spec):
     from . import secrets
     s = secrets.parse(spec)
     click.echo(f"{s.describe()} -> {secrets.mask(secrets.resolve(s))}")
+
+
+# -- the web browser ----------------------------------------------------------------
+
+@command(browser_grp, "install")
+@click.option("--route", metavar="ROUTE",
+              help="Where the store is: local (this computer: the default), ssh://[USER@]HOST[:PORT] (kb runs "
+                   "there over SSH), unix:PATH or tcp://HOST:PORT (a socket forwarded by ssh -L to kb browser "
+                   "serve there). Kept from before unless given.")
+@click.option("--remote-kb", metavar="COMMAND", help="ssh: the kb command on the remote host (default: kb), e.g. "
+                                                      "~/.local/bin/kb.")
+@click.option("--ssh-option", "ssh_options", multiple=True, metavar="OPT",
+              help="ssh: an option for ssh (repeatable), e.g. -oControlMaster=auto.")
+@click.option("--token", metavar="SPEC", help="tcp: the secret spec of the server's token, e.g. "
+                                               "file:~/.config/kb/browser-token (see kb secret test).")
+@click.option("--profile", metavar="NAME|DIR", help="The Firefox profile to put the add-on in (default: the "
+                                                     "default profile).")
+@click.option("--xpi", type=click.Path(dir_okay=False, exists=True, path_type=Path),
+              help="Put this add-on file in the profile (a signed one), not one packed from kb's copy.")
+@click.option("--no-addon", is_flag=True, help="Only connect: the add-on is installed from Firefox (see kb browser pack).")
+@click.option("--no-test", is_flag=True, help="Don't try the route afterwards.")
+def browser_install_cmd(route, remote_kb, ssh_options, token, profile, xpi, no_addon, no_test):
+    """Connect Firefox to kb: the native messaging host, its route, and the wckb-connector add-on.
+
+    Firefox runs the native host for the add-on, and only for it. The host
+    answers here (route local) or relays to kb on another computer: over an
+    SSH login (route ssh://HOST: keys or an agent, nothing typed), or to a
+    socket forwarded by ssh -L from one where kb browser serve listens there
+    (unix:PATH, or tcp://HOST:PORT with a token). The add-on is put in a
+    Firefox profile, where Firefox finds it when next started and asks to
+    enable it. Firefox installs only add-ons Mozilla signed: an unsigned one
+    can be tried for a session (about:debugging, Load Temporary Add-on), or
+    kept in Developer Edition, Nightly or ESR (xpinstall.signatures.required
+    false). Run it again to change the route.
+
+    \b
+      kb browser install                                   # the store is on this computer
+      kb browser install --route ssh://me@lab.example.org --remote-kb '~/.local/bin/kb'
+      kb browser install --route unix:/run/user/1000/kb-lab.sock --no-addon
+    """
+    from . import browser
+    from .connector import Client, parse_route, read_settings
+    got = browser.install(route, remote_kb, ssh_options, token, profile, xpi, addon=not no_addon)
+    ui.info(f"route {got['route']} (in {got['settings']})")
+    for f in got["host"]:
+        ui.info(f"wrote {f}")
+    a = got.get("addon")
+    if a:
+        ui.info(f"put the add-on {a['version']} in the Firefox profile {a['profile']}: {a['path']}")
+        ui.info("restart Firefox; it asks whether to enable wckb-connector. Then set the store context in "
+                "the add-on's settings.")
+        if not a["signed"]:
+            ui.info("warning: this add-on file is not signed by Mozilla: release Firefox will not enable it. "
+                    "Try it for a session with about:debugging (Load Temporary Add-on: "
+                    f"{browser.ADDON_DIR / 'manifest.json'}), or see docs/howto/browser.md")
+    if not no_test:
+        c = Client(parse_route(got["route"]), read_settings())
+        try:
+            h = c.call("hello", timeout=60)
+            ui.info(f"route works: kb {h['kb']} on {h['host']}")
+        except KBError as exc:
+            ui.info(f"warning: the route does not work yet: {exc}")
+        finally:
+            c.close()
+
+
+@command(browser_grp, "status")
+@click.option("--context", "context_name", metavar="NAME", help="Also ask kb about this store context.")
+@click.option("--url", metavar="URL", help="Also ask whether the store holds this URL (with --context).")
+@click.option("--profile", metavar="NAME", help="Only this Firefox profile.")
+@click.option("--no-test", is_flag=True, help="Don't try the route.")
+@click.option("--json", "json_out", is_flag=True)
+def browser_status_cmd(context_name, url, profile, no_test, json_out):
+    """What connects Firefox to kb: the native host, the route (tried), and the add-on in each profile."""
+    from . import browser
+    from .connector import Client
+    v = browser.status(profile)
+    if not no_test:
+        c = Client()
+        try:
+            v["test"] = {"hello": c.call("hello", timeout=60)}
+            if context_name:
+                v["test"]["info"] = c.call("info", context=context_name)
+                if url:
+                    v["test"]["lookup"] = c.call("lookup", context=context_name, urls=[url])["results"][url]
+        except KBError as exc:
+            v["test"] = v.get("test", {}) | {"error": str(exc)}
+        finally:
+            c.close()
+    if json_out:
+        return ui.emit_json(v)
+    ui.browser_status(v)
+
+
+@command(browser_grp, "pack")
+@click.option("-o", "--output", type=click.Path(path_type=Path), help="The file (or directory) to write.")
+@click.option("--open", "open_it", is_flag=True, help="Then hand it to Firefox, which asks whether to install it.")
+def browser_pack_cmd(output, open_it):
+    """Write the wckb-connector add-on as a file (.xpi), to install from Firefox.
+
+    Firefox: Add-ons and themes, the gear, Install Add-on From File (or
+    --open). Release Firefox wants it signed by Mozilla; kb browser install
+    --help says what else works. kb browser install --no-addon still sets up
+    kb's side.
+    """
+    from . import browser
+    xpi = browser.pack(output)
+    click.echo(xpi)
+    if open_it:
+        browser.open_in_firefox(xpi)
+        ui.info(f"gave {xpi.name} to Firefox")
+
+
+@command(browser_grp, "serve")
+@click.option("--stdio", is_flag=True, help="On stdin and stdout (what an ssh route runs).")
+@click.option("--socket", "socket_path", type=click.Path(path_type=Path),
+              help="On this Unix socket (default: $XDG_RUNTIME_DIR/kb/browser.sock), only you may use.")
+@click.option("--listen", metavar="HOST:PORT", help="On a TCP address instead, e.g. 127.0.0.1:7766; clients give a token.")
+@click.option("--token", metavar="SPEC", help="With --listen: the token's secret spec (default: browser.token, "
+                                               "else ~/.config/kb/browser-token, made if missing).")
+def browser_serve_cmd(stdio, socket_path, listen, token):
+    """Answer the add-on's requests here, for a browser on another computer.
+
+    Run it where the store is, and forward its socket to the browser's
+    computer with ssh -L; there, kb browser install --route unix:PATH (or
+    tcp://HOST:PORT). An ssh route needs no server: it runs kb browser serve
+    --stdio itself.
+
+    \b
+      kb browser serve                                    # here, on a Unix socket
+      ssh -N -L /run/user/1000/kb-lab.sock:/run/user/1000/kb/browser.sock lab   # on the browser's computer
+    """
+    from . import connector
+    if sum(map(bool, (stdio, socket_path, listen))) > 1:
+        raise KBError("give one of --stdio, --socket and --listen")
+    connector.serve(stdio, socket_path, listen, token,
+                    ready=None if stdio else (lambda where: ui.info(f"serving the browser add-on on {where}")))
+
+
+@command(browser_grp, "uninstall")
+@click.option("--profile", metavar="NAME|DIR", help="The Firefox profile to take the add-on from (default: the default).")
+@click.option("--keep-addon", is_flag=True, help="Leave the add-on in the profile.")
+def browser_uninstall_cmd(profile, keep_addon):
+    """Disconnect Firefox from kb: remove the native host and its manifest, and the add-on kb put in a profile."""
+    from . import browser
+    prof = None if keep_addon else browser.pick_profile(profile)
+    for f in browser.uninstall(prof, addon=not keep_addon):
+        ui.info(f"removed {f}")
+
+
+@command(browser_grp, "host", hidden=True)
+@click.argument("args", nargs=-1)
+def browser_host_cmd(args):
+    """The native messaging host: Firefox runs it (ARGS: the manifest's path and the add-on's ID)."""
+    from . import connector
+    connector.host()
 
 
 # -- policy ---------------------------------------------------------------------

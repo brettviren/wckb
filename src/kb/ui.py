@@ -189,3 +189,37 @@ def status(v: dict) -> None:
         click.echo("\nkb doctor --fix applies the 'auto' fixes and asks about the others; kb doctor runs a full diagnosis.")
     else:
         click.echo("\nNothing needs attention (kb doctor runs a full diagnosis).")
+
+
+def browser_status(v: dict) -> None:
+    """kb browser status: the add-on, the native host, the route, the profiles, the test."""
+    def yes(ok):
+        return "ok" if ok else "MISSING" if ok is None else "WRONG"
+    a = v["addon"]
+    click.echo(f"add-on      wckb-connector {a['version']} ({a['id']}), files in {a['files']}")
+    h = v["host"]
+    click.echo(f"host        {h['script']}: " + (("python " + h["python"] + ("" if h["python_exists"] else " (GONE)"))
+                                                  if h["exists"] else "not written (kb browser install)"))
+    for m in v["manifests"]:
+        click.echo(f"manifest    {m['path']}: {yes(m['ok']) if m['exists'] else 'missing (kb browser install)'}")
+    click.echo(f"route       {v['route']} (from {v['settings']})")
+    for p in v["profiles"]:
+        what = (f"add-on {p.get('addon_version')}" + ("" if p.get("addon_signed") else ", unsigned")
+                if p["addon"] else "no add-on put here by kb")
+        click.echo(f"profile     {p['name']}{' (default)' if p['default'] else ''}: {what}")
+    t = v.get("test")
+    if t is None:
+        return
+    if t.get("hello"):
+        hh = t["hello"]
+        click.echo(f"test        kb {hh['kb']} answers on {hh['host']}" + (f" (by {hh['via']})" if hh.get("via") else ""))
+    if t.get("info"):
+        i = t["info"]
+        click.echo(f"context     {i['context']}: store {i['store']} at {i['location']} ({i['located_by']}); "
+                   f"{len(i['sources'])} source(s)")
+    if t.get("lookup"):
+        x = t["lookup"]
+        ids = ", ".join(i["id"] for i in x.get("items", []) + x.get("within", []))
+        click.echo(f"url         {x['state']}" + (f": {ids}" if ids else ""))
+    if t.get("error"):
+        click.echo(f"test        FAILED: {t['error']}")

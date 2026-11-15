@@ -218,14 +218,15 @@ _DOCUMENT_ONLY = ("doctype", "venue", "version", "event")
 def add(kb: Store, kind: str, sources: list[str], fields: dict, *, mode: str = "auto",
         cas_name: str | None = None, url: str | None = None, fetch: bool = True,
         force: bool = False, via: str | None = None, target: str | Path | None = None,
-        guess: bool = True, prefetched: dict | None = None) -> Item:
+        guess: bool = True, prefetched: dict | None = None, defaults: dict | None = None) -> Item:
     """A primary item whose originals are *sources* (paths or URLs).
 
     TARGET: copy each file there (a directory, or the file's new path when there is one source).  If it
     lands in a source (a DataLad dataset, a git repository or filesystem tree described here), the
     source's type takes it in (datalad save, git commit) and the rendition names the source.
     GUESS: fill in metadata found in the files and at arXiv (kb.metadata); FIELDS always win.
-    PREFETCHED: URL -> content.Fetched, for URLs read already (by kb.spider), so they are not read again."""
+    PREFETCHED: URL -> content.Fetched, for URLs read already (by kb.spider), so they are not read again.
+    DEFAULTS: fields used only where neither FIELDS nor the metadata found give them."""
     from . import metadata
     if not sources:
         raise KBError("nothing to add: give one or more files or URLs")
@@ -311,11 +312,14 @@ def add(kb: Store, kind: str, sources: list[str], fields: dict, *, mode: str = "
             if not r["locations"]:
                 raise KBError(f"{src}: store mode 'none' needs a URL (--url) to say where it lives")
             renditions.append(r)
-        data = deep_merge(deep_merge(_skeleton(kb, kind, via=via), guessed), fields)
+        data = deep_merge(deep_merge(deep_merge(_skeleton(kb, kind, via=via), defaults or {}), guessed), fields)
         if found.abstract and "abstract" not in used:
             renditions.append(_content_rendition(kb, kind, found.abstract, ("abstract", "abstract.md")))
         data["renditions"] = renditions + data.get("renditions", [])
         _report_guesses(found, fields)
+        fell = [k for k in (defaults or {}) if k not in guessed and k not in fields]
+        if fell:
+            _tell(f"by default (--default): {', '.join(fell)}")
         rec = _finish(kb, data)
         _report_places(kb, renditions)
         return rec
@@ -341,6 +345,12 @@ def add_note(kb: Store, text: str, fields: dict, via: str | None = None) -> Item
             "title": _clip(first, NOTE_TITLE_CHARS),
             "summary": _clip(" ".join(text.split()), NOTE_SUMMARY_CHARS)}
     return new(kb, "document", deep_merge(base, fields), text, via=via)
+
+
+def _tell(message: str) -> None:
+    import logging
+    from .logs import tell
+    tell(logging.getLogger(__name__), logging.INFO, message)
 
 
 def _warn(message: str) -> None:

@@ -112,12 +112,14 @@ def _nearest(here: Path, names) -> Path | None:
     return None
 
 
-def resolve_context(cwd: Path | None = None, root: Path | None = None) -> StoreContext:
+def resolve_context(cwd: Path | None = None, root: Path | None = None, name: str | None = None,
+                    named_by: str = "the caller") -> StoreContext:
     """The store context of a command run in ``cwd``; ``root`` (``-C``, ``$KB_ROOT``) names the store's
-    directory outright."""
+    directory outright.  NAME (said by NAMED_BY) comes before --context and the rest."""
     here = (cwd or Path.cwd()).resolve()
     raw, sources = cascade(here, with_sources=True)
-    for name, named_by in ((INVOCATION.context, "--context"), (os.environ.get("KB_CONTEXT"), "$KB_CONTEXT"),
+    for name, named_by in ((name, named_by), (INVOCATION.context, "--context"),
+                           (os.environ.get("KB_CONTEXT"), "$KB_CONTEXT"),
                            (raw.get("kb_context"), f"kb_context in {sources.get('kb_context')}"),
                            (DEFAULT_CONTEXT, "the default")):
         if name:

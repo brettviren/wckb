@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "wckb-connector",
+  "version": "0.1.0",
+  "description": "Add the web page you are on to a kb knowledge store (wckb), and see whether it is in it already.",
+  "author": "Brett Viren",
+  "homepage_url": "https://github.com/brettviren/wckb",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "wckb-connector@wckb",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {"required": ["none"]}
+    }
+  },
+  "background": {"scripts": ["background.js"]},
+  "action": {
+    "default_icon": "icons/kb-none.svg",
+    "default_title": "wckb: add this page to kb"
+  },
+  "icons": {"48": "icons/kb.svg", "96": "icons/kb.svg"},
+  "options_ui": {"page": "options.html", "open_in_tab": false},
+  "permissions": ["nativeMessaging", "menus", "tabs", "storage", "notifications", "activeTab", "scripting", "alarms"]
+}

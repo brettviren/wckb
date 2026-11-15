@@ -751,3 +751,28 @@ Planned: a TUI, a web view and slide thumbnails. See
   `kb forge add` refuses to write a literal token, and `kb forge auth`
   explains token creation and tests the token. Tokens are resolved inside
   kb and never shown to the model.
+
+## 20. The browser
+
+The Firefox add-on *wckb-connector* adds the page in view to a store
+(`kb add URL`, with `--spider`, `--mirror` or both, into a source) from its
+toolbar button or a menu, and the button shows whether the page is in the
+store already ([howto/browser](howto/browser.md),
+[decision 0006](decisions/0006-browser-connector.md)).
+
+- **Native messaging.** Firefox starts kb's native host (`kb browser
+  host`), and only for this add-on; no port is opened and no daemon runs.
+- **Routes.** The host answers here, or relays to kb on another computer:
+  over an SSH login (`ssh HOST kb browser serve --stdio`), or to a Unix or
+  TCP socket forwarded by `ssh -L` from `kb browser serve` there.
+- **Stateless kb.** Each request names its store context (resolved by name
+  only: the browser has no working directory) and source, so the add-on
+  can come to switch between several.
+- **Adds are jobs**, detached `kb add` processes that outlive the add-on's
+  background page; the add-on is told when one ends.
+- **Defaults, not facts.** The doctype and creators the browser supplies
+  are `kb add --default`s: what kb finds in the page wins.
+- `kb browser install` writes the route, the host and its manifest, and
+  puts the add-on in a Firefox profile; `kb browser pack` writes it for
+  installing from Firefox. Release Firefox wants it signed by Mozilla
+  (questions F7).

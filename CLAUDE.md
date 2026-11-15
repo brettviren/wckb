@@ -55,8 +55,10 @@ in scope.
   (`kb open`: an item's file in the desktop's application), `readability` (a web page's main content), `spider` (web documents: pages within a scope), `sections` (sections of a web page; `ID@anchor`),
   `artifacts` (documents made here to present knowledge; workspaces, harvest), `journal` (what happened
   while artifacts were made) `cmdline` (the command tree: `kb cli tree` shows it, `kb cli search` finds commands for a task),
-  `assistant` (`kb llm`: LLM settings, the model, the read-only reader, `ask`) and `proposals`
-  (`kb llm do`: checked steps, the script). `config` also says which store a command uses (store contexts).
+  `assistant` (`kb llm`: LLM settings, the model, the read-only reader, `ask`), `proposals`
+  (`kb llm do`: checked steps, the script), `connector` (the browser connector: protocol,
+  sessions, jobs, routes, native host, `kb browser serve`) and `browser` (the wckb-connector
+  add-on, in `data/browser/firefox/`: pack, native host manifest, Firefox profiles, install). `config` also says which store a command uses (store contexts).
 - Schemas: hand-written JSON Schema in `src/kb/schemas/v<N>/`. After
   changing them, run `uv run kb item schema --markdown > docs/reference/schema.md`
   (a test checks this). Additive changes bump `schema.REVISION`. Breaking

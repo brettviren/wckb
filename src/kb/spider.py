@@ -434,14 +434,15 @@ def mirror(kb: Store, c: Crawl, target: Path, message: str) -> str:
 def add(kb: Store, start: str, fields: dict, *, scope: str | None = None, exclude=(), max_pages: int = 200,
         delay: float = 0.2, target: str | Path | None = None, page: bool = True, extract: bool = True,
         mirror_files: bool = False, mode: str = "auto", cas_name: str | None = None, force: bool = False,
-        via: str | None = None) -> Added:
+        via: str | None = None, defaults: dict | None = None) -> Added:
     """Add the web document at START: a document for the whole, one per page (see the module).  FIELDS
     are the whole's; pages inherit those in INHERITED.  TARGET: a directory where the pages are laid
     out as the site is: their self-contained copies, or with MIRROR_FILES the pages as served and each
     file they load (as wget -r -p does), saved at once; each page's original is then its file there.
     With FIELDS["supersedes"] (the whole of an earlier version), each page supersedes the earlier
-    version's page of the same URL."""
+    version's page of the same URL.  DEFAULTS: fields of the whole used where FIELDS give none."""
     from . import authoring, transforms
+    fields = authoring.deep_merge(defaults or {}, fields)
     for need, opt in (("doctype", "--set doctype=manual (or another)"), ("creators", "--creators")):
         if not fields.get(need):
             raise KBError(f"a web document needs {need}: give {opt}; its pages share it")

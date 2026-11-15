@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { font: 13px system-ui, sans-serif; margin: 12px; max-width: 40em; }
+  label { display: block; margin: 10px 0 2px; font-weight: 600; }
+  input[type=text], input[type=number], select { width: 100%; box-sizing: border-box; padding: 3px; }
+  .help { color: #666; font-size: 12px; margin: 2px 0; }
+  .row { margin-top: 14px; }
+  #status { white-space: pre-wrap; margin-top: 10px; padding: 6px; border-radius: 3px; display: none; }
+  #status.ok { display: block; background: #e6f4ea; }
+  #status.bad { display: block; background: #fbe9e7; }
+</style>
+</head>
+<body>
+  <label for="context">Store context</label>
+  <input type="text" id="context" list="contexts" placeholder="e.g. home">
+  <datalist id="contexts"></datalist>
+  <p class="help">The name of the kb store context pages are added to (as KB_CONTEXT): a
+    <code>context.NAME.location</code> in kb's config, or a store under
+    <code>~/.local/share/kb/contexts/</code>, on the computer kb runs on.</p>
+
+  <label for="source">Source</label>
+  <input type="text" id="source" list="sources" placeholder="src-… or /path/to/dataset (optional)">
+  <datalist id="sources"></datalist>
+  <p class="help">Where copies of what is added are kept (kb add --target): a source of the store
+    (a DataLad dataset, a git repository, a directory tree) by its ID, or a directory. Pages go
+    under HOST/PATH in it. A mirror needs one; without one, kb places content as usual.</p>
+
+  <label for="click">Clicking the toolbar button</label>
+  <select id="click">
+    <option value="plain">adds the page</option>
+    <option value="spider">adds the page and the pages it links to (spider)</option>
+    <option value="mirror">adds the page with the files it loads (mirror)</option>
+    <option value="spider+mirror">adds the pages it links to, with the files they load (spider and mirror)</option>
+  </select>
+
+  <label for="doctype">Type of a page</label>
+  <select id="doctype"><option>other</option><option>note</option><option>report</option><option>manual</option><option>technote</option><option>paper</option><option>preprint</option><option>presentation</option><option>book</option><option>minutes</option><option>thesis</option></select>
+  <label for="webDoctype">Type of a web document read page by page (spider, mirror)</label>
+  <select id="webDoctype"><option>other</option><option>note</option><option>report</option><option>manual</option><option>technote</option><option>paper</option><option>preprint</option><option>presentation</option><option>book</option><option>minutes</option><option>thesis</option></select>
+  <p class="help">kb's document type for what is added. The page's own author is its creator;
+    when it names none, the site's name (or its host) is.</p>
+
+  <label for="maxPages">At most this many pages when spidering</label>
+  <input type="number" id="maxPages" min="1" max="5000">
+
+  <div class="row">
+    <label><input type="checkbox" id="lookup"> Show whether each page is in the store</label>
+    <p class="help">kb is asked about the address of each web page you visit (not sent anywhere else).</p>
+  </div>
+
+  <div class="row">
+    <button id="save">Save</button>
+    <button id="test">Test the connection</button>
+  </div>
+  <div id="status"></div>
+  <script src="options.js"></script>
+</body>
+</html>

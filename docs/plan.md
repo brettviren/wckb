@@ -58,6 +58,7 @@ Deliverables:
 | Forges: GitHub, Gitea, Forgejo (Gogs: no PR API) pull requests | `src/kb/forge.py` | done |
 | Secrets: command (pass), 0600 file, env, value | `src/kb/secrets.py` | done |
 | `kb llm`: ask the store (presearch + read-only tools) and propose changes as a checked script, by simonw's llm (optional) | `src/kb/assistant.py`, `proposals.py` | done |
+| The browser connector: the wckb-connector Firefox add-on (add the page, spider, mirror; is it in the store?), native messaging host, routes local/ssh/unix/tcp, adds as jobs, `kb browser install/status/pack/serve/uninstall`, `kb add --default` | `src/kb/browser.py`, `connector.py`, `src/kb/data/browser/firefox/` | done |
 | CLI | `src/kb/cli.py` | done |
 | Tests | `tests/` | done |
 | How-tos; generated schema and CLI references (kept in sync by tests) | `docs/howto/`, `docs/reference/` | done |

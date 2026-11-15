@@ -46,6 +46,8 @@ kb = [
     "data/*.json",
     "data/policies/*",
     "data/skills/*/SKILL.md",
+    "data/browser/firefox/*",
+    "data/browser/firefox/icons/*",
 ]
 
 [dependency-groups]

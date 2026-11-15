@@ -395,8 +395,11 @@ to be right; please fix the other place.
 **found metadata**
 : Fields `kb add` fills in from what it adds: arXiv's record, a PDF's
   document information and first page, an image's EXIF. Given options
-  always win; `--no-guess` turns it off. *Code:* `kb.metadata`
-  (`Found`, `for_source`, `for_file`, `for_identifiers`).
+  always win; `--no-guess` turns it off. A *default*
+  (`kb add --default KEY=VALUE`) is the other way round: used only where
+  neither the options nor the found metadata give the field (the browser
+  connector's doctype and creators). *Code:* `kb.metadata`
+  (`Found`, `for_source`, `for_file`, `for_identifiers`); `authoring.add(defaults=)`.
 
 **data source**
 : Anything that can supply content. There are two interfaces:
@@ -750,7 +753,7 @@ to be right; please fix the other place.
   command family per *thing*, named by a noun from this glossary: `kb item`,
   `kb rendition`, `kb asset`, `kb source`, `kb kset`, `kb edge`,
   `kb bundle`, `kb inbox`, `kb view`, `kb data`, `kb policy`, `kb store`,
-  plus `kb exchange`, `kb forge` and `kb secret` for integration,
+  plus `kb exchange`, `kb forge`, `kb secret` and `kb browser` for integration,
   `kb cli` for the command line itself, and `kb llm` for the LLM assistant. A family
   run without a subcommand lists its commands. A new command joins the
   family of the thing it acts on, and is named for what it does rather
@@ -786,6 +789,29 @@ to be right; please fix the other place.
   commands never proposed; steps that withdraw, overwrite, decide or send
   knowledge commented out *for review*; a store snapshot first and
   `kb check` last. *Code:* `kb.proposals`.
+
+**browser connector** (`kb browser`)
+: The Firefox add-on *wckb-connector* (ID `wckb-connector@wckb`) and
+  kb's side of it: it adds the page you are on to a store and shows
+  whether it is there. Firefox starts the *native host* (`kb browser
+  host`, by the script and manifest `kb browser install` writes; native
+  messaging, host name `wckb_connector`), which answers or relays along
+  the *route*. Each request names its store context and source; the add-on
+  keeps them as *add-on profiles* (a name, a context, a source; one is used
+  today). An add runs as a *job*: `kb add` in a detached process, its
+  output under `~/.cache/wckb/browser/jobs/`. A URL looked up is *added*,
+  *covered* (within a web document's scope) or not in the store.
+  *Code:* `kb.browser` (the add-on, install, profiles), `kb.connector`
+  (the protocol, sessions, jobs, routes); the add-on in
+  `kb/data/browser/firefox/`. See [decision 0006](decisions/0006-browser-connector.md).
+
+**route** (browser connector)
+: Where the native host finds kb: `local` (this computer),
+  `ssh://[USER@]HOST[:PORT]` (it runs `kb browser serve --stdio` there over
+  an SSH login), `unix:PATH` or `tcp://HOST:PORT` (a socket forwarded by
+  `ssh -L` from `kb browser serve` there; TCP needs a token). Kept in
+  `browser.toml` beside the user's `config.toml`. *Code:*
+  `connector.Route`, `connector.Link`.
 
 **describe / export** (data)
 : Describe data for use outside kb, in a community standard

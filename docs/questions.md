@@ -425,6 +425,36 @@ Status:
   document information has none? Should PyMuPDF become a dependency rather
   than the `pdf` extra? (It is in the development group, so tests use it.)
 
+**F5. Several stores and sources from the browser.** *(open; decisions/0006)*
+- The add-on keeps a list of *add-on profiles* (name, store context,
+  source) and uses the first. Requests name the context and source, so kb
+  needs no change to switch. How should switching look: a menu of profiles
+  on the button, a profile per Firefox container, rules by site? Should
+  each profile have its own route (a store here, another on a lab machine)?
+  Use will tell.
+
+**F6. Pages behind a login.** *(open)*
+- The browser has the page (Indico, an SSO-protected wiki); kb fetches the
+  URL again and gets the login page or a 401/403. The add-on could send the
+  page's HTML (and what it loads?) to kb as `kb add --url URL FILE` does.
+  How large may a message be (Firefox takes 4 GB from the add-on, but the
+  SSH route carries it), and is the DOM as rendered the right original?
+
+**F7. Distributing the add-on.** *(open)*
+- Firefox release installs only Mozilla-signed add-ons. Sign each version
+  as unlisted (`web-ext sign`) and ship the signed `.xpi` in kb's package,
+  so `kb browser install` puts a signed one in place? List it on
+  addons.mozilla.org (reviews, updates through Firefox)? Then the add-on's
+  version and kb's protocol version must be checked against each other
+  (`hello` says `protocol`).
+
+**F8. Other browsers and platforms.** *(open)*
+- Chromium browsers: the same native host with another manifest directory
+  and `allowed_origins`; the add-on with small changes (MV3 service
+  worker, `chrome.*`). Windows: the manifest's path goes in the registry.
+  Firefox from Flatpak can't start programs outside its sandbox: a local
+  HTTP server (decisions/0006, rejected for now) would be the way.
+
 ## G. Git, forges and secrets
 
 **G2. API tokens vs git credentials.** *(open)*
