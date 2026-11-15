@@ -90,6 +90,7 @@ Integration:
   secret     Secrets (tokens) from pass-like commands, 0600 files, or the environment.
   browser    The web browser: the wckb-connector add-on, and connecting it to kb here or on another
              computer.
+  web        A web UI for the store: search, browse, read items and their files, add web pages.
 
 Finding the right command:
   cli        The command line itself: find the commands for a task, show the command tree.
@@ -2667,6 +2668,39 @@ Usage: kb browser host [OPTIONS] [ARGS]...
 
 Options:
   -h, --help  Show this message and exit.
+```
+
+## kb web
+
+```
+Usage: kb web [OPTIONS]
+
+  A web UI for the store: search, browse, read items and their files, add web pages.
+
+  It serves the store of the store context (read-only: what it adds goes through kb add, in the
+  background). On TCP it listens on this computer only, unless --host says otherwise, and wants a
+  token: open the address it prints, which carries the token once. On a Unix socket only you can
+  connect. The wckb-connector add-on reaches the same pages with no port at all, through its native
+  host (kb browser).
+
+    kb web                               # http://localhost:7700/?token=...
+    kb web --port 0 --open               # any free port, opened in the browser
+    kb web --socket                      # $XDG_RUNTIME_DIR/kb/web.sock
+    ssh -N -L 7700:/run/user/1000/kb/web.sock lab     # ... and read it from another computer
+
+Options:
+  --host TEXT        The address to listen on: 127.0.0.1 (this computer only), 0.0.0.0 (every
+                     interface), a name ...  [default: 127.0.0.1]
+  --port INTEGER     The TCP port (0: any free one).  [default: 7700]
+  --socket PATH      Listen on a Unix socket instead of TCP (only you may connect; default with no
+                     PATH: $XDG_RUNTIME_DIR/kb/web.sock). Forward it with ssh -L.
+  --token SPEC       The token clients give, as a secret spec (file:PATH, env:VAR, ...); default on
+                     TCP: a new one each time.
+  --no-token         Want no token (127.0.0.1 only): anyone on this computer can read the store.
+  --allow-host NAME  Accept requests for this host name too (repeatable), e.g. behind a proxy or an
+                     SSH forward.
+  --open             Open it in the web browser.
+  -h, --help         Show this message and exit.
 ```
 
 ## kb cli

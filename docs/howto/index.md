@@ -26,6 +26,7 @@ Read these in order if you are new; later on, go straight to the task you need. 
 | [review](review.md) | reviewing incoming knowledge: bundles, the inbox, rendering, human and LLM review |
 | [datalad](datalad.md) | DataLad datasets: source items, adding files by reference, clones, assets from tags |
 | [storage](storage.md) | where content lives, content stores, network filesystems, snapshots and backups |
+| [web](web.md) | `kb web`: search, browse and read a store in a web browser, add pages; over TCP, a Unix socket or the add-on |
 | [browser](browser.md) | add web pages from Firefox (the wckb-connector add-on); the store here or on another computer by SSH |
 | [git-and-forges](git-and-forges.md) | exchange repositories, git hooks, pull requests on GitHub/Gitea/Forgejo, tokens |
 | [policy](policy.md) | named, versioned instructions, skills and hooks; enactment; autonomy |

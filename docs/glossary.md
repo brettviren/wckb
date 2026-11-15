@@ -753,7 +753,7 @@ to be right; please fix the other place.
   command family per *thing*, named by a noun from this glossary: `kb item`,
   `kb rendition`, `kb asset`, `kb source`, `kb kset`, `kb edge`,
   `kb bundle`, `kb inbox`, `kb view`, `kb data`, `kb policy`, `kb store`,
-  plus `kb exchange`, `kb forge`, `kb secret` and `kb browser` for integration,
+  plus `kb exchange`, `kb forge`, `kb secret`, `kb browser` and `kb web` for integration,
   `kb cli` for the command line itself, and `kb llm` for the LLM assistant. A family
   run without a subcommand lists its commands. A new command joins the
   family of the thing it acts on, and is named for what it does rather
@@ -813,6 +813,16 @@ to be right; please fix the other place.
   other items' vectors win; without embeddings, the words of its title and
   summary are searched instead (*by words*). *Code:* `embed.similar`,
   `search.similar`.
+
+**kb web**
+: The web UI of a store (`kb web`; Flask, the extra `wckb[web]`):
+  search, browse, items and their files, similar items, artifacts, adding
+  URLs (as jobs). It serves one store read-only, over TCP (a *token*, a
+  Host check and CSRF fields), a Unix socket (its owner only), or with no
+  port through the add-on's *viewer* (`web.html`), which asks kb for each
+  page through the native host (op `web`, `kb.web.bridge`). Pages are
+  blueprints (`kb.web.BLUEPRINTS`, `kb.web.nav`). *Code:* `kb.web`. See
+  [decision 0007](decisions/0007-web-ui.md).
 
 **route** (browser connector)
 : Where the native host finds kb: `local` (this computer),

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_items.html" import rows as item_rows %}
+{% block title %}Browse{% endblock %}
+{% block main %}
+<h1>Browse
+  {% if kind %}<span class="chip">{{ kind }} <a href="{{ url_for('pages.browse', subject=subject, tag=tag) }}" title="any kind">×</a></span>{% endif %}
+  {% if subject %}<span class="chip">{{ subject }} <a href="{{ url_for('pages.browse', kind=kind, tag=tag) }}" title="any subject">×</a></span>{% endif %}
+  {% if tag %}<span class="chip">#{{ tag }} <a href="{{ url_for('pages.browse', kind=kind, subject=subject) }}" title="any tag">×</a></span>{% endif %}
+</h1>
+<div class="columns">
+  <section>
+    <p class="note">{{ total }} item{{ "" if total == 1 else "s" }}, newest first{% if pages > 1 %}; page {{ page }} of {{ pages }}{% endif %}.</p>
+    {{ item_rows(rows) }}
+    {% if pages > 1 %}<p class="pager">
+      {% if page > 1 %}<a href="{{ url_for('pages.browse', kind=kind, subject=subject, tag=tag, page=page - 1) }}">← newer</a>{% endif %}
+      {% if page < pages %}<a href="{{ url_for('pages.browse', kind=kind, subject=subject, tag=tag, page=page + 1) }}">older →</a>{% endif %}
+    </p>{% endif %}
+  </section>
+  <aside>
+    <h2>Kinds</h2>
+    <ul class="facets">{% for k, n in kinds.items() %}<li><a href="{{ url_for('pages.browse', kind=k, subject=subject, tag=tag) }}"{% if k == kind %} class="here"{% endif %}>{{ k }}</a> <span>{{ n }}</span></li>{% endfor %}</ul>
+    {% if children %}<h2>{{ "Within " + subject if subject else "Subjects" }}</h2>
+    <ul class="facets">{% for s, n in children.items() %}<li><a href="{{ url_for('pages.browse', kind=kind, subject=s, tag=tag) }}">{{ s.split('/')[-1] if subject else s }}</a> <span>{{ n }}</span></li>{% endfor %}</ul>{% endif %}
+    {% if subject and '/' in subject %}<p><a href="{{ url_for('pages.browse', kind=kind, subject=subject.rsplit('/', 1)[0], tag=tag) }}">↑ {{ subject.rsplit('/', 1)[0] }}</a></p>{% endif %}
+    {% if tags %}<h2>Tags</h2>
+    <p class="tags">{% for t, n in tags %}<a href="{{ url_for('pages.browse', kind=kind, subject=subject, tag=t) }}">#{{ t }}</a> {% endfor %}</p>{% endif %}
+  </aside>
+</div>
+{% endblock %}

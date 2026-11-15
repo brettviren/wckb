@@ -13,6 +13,7 @@ SSH. Why it is built this way: [decision 0006](../decisions/0006-browser-connect
 | toolbar button | blue `+`: not in the store; green ✓: in it (hover: *Show similar knowledge*, and the item); pale ✓: within a web document in it; amber: being added; grey, struck through: kb not reachable (hover for why) |
 | clicking it | on a page not in the store: adds it, as the add-on's settings say: just the page, or with `--spider`, `--mirror`, or both. On a page in the store: opens a tab of *similar knowledge* (below) |
 | right-click on a page (or the button) | *This page: add*, *... with the pages it links to (spider)*, *... with the files it loads (mirror)*, *... spider and mirror*, *Show similar knowledge* |
+| right-click on the button | also *Open kb*: the store's [web pages](web.md) (search, browse, items, adding) |
 | right-click on a link | the same, for the linked page |
 
 An add runs `kb add URL` (with `--via wckb-connector`) in the background,
@@ -27,9 +28,12 @@ arXiv ID, though kb keeps the PDF; a `doi.org` address by its DOI.
 ## Similar knowledge
 
 On a page that is in the store, the button opens a tab listing the store's
-items most like it (as `kb item similar ID`), each with its title (a link to
-it on the web, when it has an address), type, date, creators, ID and
-summary, best first. They are found *by meaning*: the item's own vectors
+items most like it (kb web's similar page, as `kb item similar ID`), each
+with its title, a link to it on the web when it has an address, type,
+date, creators, ID and summary, best first. Like *Open kb*, it is shown by
+the add-on itself, which asks kb for kb web's pages through its native host:
+kb web need not run, and no port is opened. To use a running `kb web`
+instead, set *kb web's address* in the settings. They are found *by meaning*: the item's own vectors
 (of its title and summary, and of each chunk of its text) are the query,
 compared with those of every other item. This needs embeddings:
 

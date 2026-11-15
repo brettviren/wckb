@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Not in the store{% endblock %}
+{% block main %}
+<h1>Not in {{ store_name }}</h1>
+<p>{% if url %}{{ url }} is not in the store.{% else %}No address given.{% endif %}</p>
+{% if url %}<p><a href="{{ url_for('pages.add', url=url) }}">Add it…</a></p>{% endif %}
+{% endblock %}

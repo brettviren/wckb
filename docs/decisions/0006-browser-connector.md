@@ -48,7 +48,7 @@ install`, opens nothing to other programs, and the host can be a relay.
    failures come back as one-line errors ("Permission denied (publickey)").
 
 3. **One protocol, JSON objects.** Requests `{"id", "op", ...}` (`hello`,
-   `contexts`, `info`, `lookup`, `add`, `jobs`, `similar`), replies
+   `contexts`, `info`, `lookup`, `add`, `jobs`, `web`), replies
    `{"id", "ok", "result"|"error"}`, and events (`{"event": "job"}`) when
    an add ends. Native framing (a 32-bit length) between Firefox and the
    host, JSON lines between the host and a remote kb, so the remote side
@@ -106,10 +106,10 @@ install`, opens nothing to other programs, and the host can be a relay.
     or ESR with `xpinstall.signatures.required` false.
 
 11. **On a page in the store, the button shows similar knowledge**
-    (added 2026-11-15, from first use): a tab (`similar.html`, an add-on
-    page) listing the store's items nearest in meaning (`similar`, as
-    `kb item similar`), by the item's own vectors, else by words. The tab
-    asks kb through the background page, like the settings page.
+    (added 2026-11-15, from first use): kb web's similar page
+    (`/similar?url=`, as `kb item similar`), by the item's own vectors, else
+    by words, shown by the add-on's viewer through the native host (op
+    `web`): see [0007](0007-web-ui.md).
 
 ## Not done
 

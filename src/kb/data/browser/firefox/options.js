@@ -6,6 +6,7 @@ const DEFAULTS = {
   click: "plain",
   doctype: "other",
   webDoctype: "manual",
+  webUrl: "",
   maxPages: 200,
   lookup: true,
 };
@@ -42,6 +43,7 @@ async function load() {
   $("webDoctype").value = s.webDoctype;
   $("maxPages").value = s.maxPages;
   $("lookup").checked = s.lookup;
+  $("webUrl").value = s.webUrl;
   try {
     const r = await kb("contexts");
     fill("contexts", r.contexts.map(c => [c.name, c.location]));
@@ -70,6 +72,7 @@ async function save() {
     profiles, active: profiles[i].name, click: $("click").value, doctype: $("doctype").value,
     webDoctype: $("webDoctype").value,
     maxPages: Math.max(1, parseInt($("maxPages").value, 10) || 200), lookup: $("lookup").checked,
+    webUrl: $("webUrl").value.trim(),
   });
   browser.runtime.sendMessage({refresh: true});
 }

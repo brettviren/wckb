@@ -32,6 +32,8 @@ root = ["uproot>=5"]
 indico = ["git-annex-remote-indico @ git+https://github.com/brettviren/git-annex-remote-indico"]
 # kb llm: ask questions of the store and plan changes with an LLM (simonw's llm; Claude by llm-anthropic).
 llm = ["llm>=0.26", "llm-anthropic>=0.17"]
+# kb web: a web UI for a store (Flask).
+web = ["flask>=3.0"]
 
 [build-system]
 requires = ["setuptools>=77.0.3"]
@@ -48,12 +50,14 @@ kb = [
     "data/skills/*/SKILL.md",
     "data/browser/firefox/*",
     "data/browser/firefox/icons/*",
+    "web/templates/*.html",
+    "web/static/*",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=8",
-    "wckb[pdf,pptx,root,indico,llm]",
+    "wckb[pdf,pptx,root,indico,llm,web]",
 ]
 
 [tool.pytest.ini_options]

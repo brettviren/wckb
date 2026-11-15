@@ -18,6 +18,7 @@ const DEFAULTS = {
   webDoctype: "manual",    // ... and of a web document read page by page (spider, mirror)
   maxPages: 200,           // at most this many pages, when spidering
   lookup: true,            // ask kb about each page visited, to show whether it is in the store
+  webUrl: "",              // kb web's address, to open it there; empty: in the add-on, through kb (no port)
 };
 
 const MODES = {
@@ -269,10 +270,16 @@ browser.alarms.onAlarm.addListener(async alarm => {
 
 // -- similar knowledge: a page of the store's items like this one ------------------------------
 
-async function showSimilar(tab, url) {
-  const p = profileOf(await settings());
-  const page = browser.runtime.getURL("similar.html") + "?" + new URLSearchParams({context: p.context, url});
-  return browser.tabs.create({url: page, index: tab ? tab.index + 1 : undefined});
+// kb web's page at PATH: at its address, if one is set, else in the add-on's viewer (web.html), which asks
+// kb for it through the native host: no port, nothing but the add-on can reach it.
+async function openWeb(tab, path) {
+  const s = await settings();
+  const url = s.webUrl ? s.webUrl.replace(/\/+$/, "") + path : browser.runtime.getURL("web.html") + "#" + path;
+  return browser.tabs.create({url, index: tab ? tab.index + 1 : undefined});
+}
+
+function showSimilar(tab, url) {
+  return openWeb(tab, "/similar?" + new URLSearchParams({url}));
 }
 
 function menus() {
@@ -285,11 +292,13 @@ function menus() {
     browser.menus.create({id: `link:${mode}`, contexts: ["link"], title: `The linked page: ${what}`});
   }
   browser.menus.create({id: "similar", contexts: ["page", "action"], title: "Show similar knowledge"});
+  browser.menus.create({id: "open", contexts: ["action"], title: "Open kb"});
   browser.menus.create({id: "options", contexts: ["action"], title: "kb settings…"});
 }
 
 browser.menus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === "options") return browser.runtime.openOptionsPage();
+  if (info.menuItemId === "open") return openWeb(tab, "/");
   if (info.menuItemId === "similar") return showSimilar(tab, info.pageUrl || (tab && tab.url));
   const [where, mode] = String(info.menuItemId).split(":");
   if (where === "link") return add(tab, info.linkUrl, mode, true);
@@ -302,7 +311,7 @@ browser.runtime.onStartup.addListener(menus);
 // -- the options page asks kb through here ------------------------------------------------
 
 browser.runtime.onMessage.addListener(msg => {
-  if (msg && msg.kb) return call(msg.kb.op, msg.kb.args || {}, msg.kb.op === "similar" ? 180000 : 30000);
+  if (msg && msg.kb) return call(msg.kb.op, msg.kb.args || {}, msg.kb.op === "web" ? 180000 : 30000);
   if (msg && msg.refresh) {
     return browser.tabs.query({active: true}).then(tabs => Promise.all(tabs.map(refresh)));
   }

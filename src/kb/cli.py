@@ -106,7 +106,7 @@ SECTIONS = [
     ("Moving knowledge between stores", ["push", "pull", "sync"]),
     ("Commands by thing (kb THING --help)", ["item", "rendition", "artifact", "asset", "source", "kset", "edge", "bundle",
                                              "inbox", "view", "data", "policy", "store"]),
-    ("Integration", ["exchange", "forge", "secret", "browser"]),
+    ("Integration", ["exchange", "forge", "secret", "browser", "web"]),
     ("Finding the right command", ["cli"]),
     ("With an LLM (optional: wckb[llm])", ["llm"]),
 ]
@@ -2885,6 +2885,55 @@ def secret_test_cmd(spec):
 
 
 # -- the web browser ----------------------------------------------------------------
+
+@command(main, "web")
+@click.option("--host", default="127.0.0.1", show_default=True,
+              help="The address to listen on: 127.0.0.1 (this computer only), 0.0.0.0 (every interface), a name ...")
+@click.option("--port", default=7700, show_default=True, help="The TCP port (0: any free one).")
+@click.option("--socket", "socket_path", type=click.Path(path_type=Path), is_flag=False, flag_value="",
+              help="Listen on a Unix socket instead of TCP (only you may connect; default with no PATH: "
+                   "$XDG_RUNTIME_DIR/kb/web.sock). Forward it with ssh -L.")
+@click.option("--token", metavar="SPEC", help="The token clients give, as a secret spec (file:PATH, env:VAR, ...); "
+                                               "default on TCP: a new one each time.")
+@click.option("--no-token", is_flag=True, help="Want no token (127.0.0.1 only): anyone on this computer can read the store.")
+@click.option("--allow-host", "allow_hosts", multiple=True, metavar="NAME",
+              help="Accept requests for this host name too (repeatable), e.g. behind a proxy or an SSH forward.")
+@click.option("--open", "open_it", is_flag=True, help="Open it in the web browser.")
+@pass_ctx
+def web_cmd(c, host, port, socket_path, token, no_token, allow_hosts, open_it):
+    """A web UI for the store: search, browse, read items and their files, add web pages.
+
+    It serves the store of the store context (read-only: what it adds goes
+    through kb add, in the background). On TCP it listens on this computer
+    only, unless --host says otherwise, and wants a token: open the address
+    it prints, which carries the token once. On a Unix socket only you can
+    connect. The wckb-connector add-on reaches the same pages with no port
+    at all, through its native host (kb browser).
+
+    \b
+      kb web                               # http://localhost:7700/?token=...
+      kb web --port 0 --open               # any free port, opened in the browser
+      kb web --socket                      # $XDG_RUNTIME_DIR/kb/web.sock
+      ssh -N -L 7700:/run/user/1000/kb/web.sock lab     # ... and read it from another computer
+    """
+    from . import web
+    why = web.available()
+    if why:
+        raise KBError(why)
+    from .config import store_context
+    from .web.serve import default_socket, serve
+    ctx = store_context(root=c.root)
+    if socket_path is not None and str(socket_path) == "":
+        socket_path = default_socket()
+
+    def ready(url):
+        ui.info(f"kb web for the store {ctx.name} ({ctx.location}): {url}")
+        ui.info("stop it with Ctrl-C")
+        if open_it and socket_path is None:
+            import webbrowser
+            webbrowser.open(url)
+    serve(ctx, host, port, socket_path, token, no_token, allow_hosts, ready)
+
 
 @command(browser_grp, "install")
 @click.option("--route", metavar="ROUTE",

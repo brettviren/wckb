@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ v.title or v.id }}{% endblock %}
+{% block main %}
+{% set file_of = {} %}{% for f in files %}{% set _ = file_of.update({f.name: f.file}) %}{% endfor %}
+<p class="crumbs"><a href="{{ url_for('pages.browse', kind=v.kind) }}">{{ v.kind }}</a> · <code>{{ v.id }}</code>
+  {% for b in v.badges %}<span class="badge {{ b }}">{{ b }}</span>{% endfor %}
+  {% if not current %}<span class="badge old">replaced by {% for r in replaced_by %}<a href="{{ url_for('pages.item', ident=r) }}">{{ r }}</a> {% endfor %}</span>{% endif %}</p>
+<h1>{{ v.title or v.id }}</h1>
+{% if v.summary %}<p class="lead">{{ v.summary|link_ids }}</p>{% endif %}
+<p class="actions">
+  {% if web %}<a href="{{ web }}">On the web ↗</a>{% endif %}
+  <a href="{{ url_for('pages.similar', ident=v.id) }}">Similar knowledge</a>
+  <a href="{{ url_for('pages.item_json', ident=v.id) }}">JSON</a>
+</p>
+
+<div class="columns">
+<section>
+  {% if text %}
+    <h2>{{ text.name }}</h2>
+    <pre class="text{% if text.markdown %} md{% endif %}">{{ text.text|link_ids }}</pre>
+    {% if text.cut %}<p class="note">The text goes on: <a href="{{ url_for('files.rendition', ident=v.id, name=text.name, sub=file_of.get(text.name, '')) }}">all of it</a>.</p>{% endif %}
+  {% elif v.excerpt %}
+    <h2>{{ v.excerpt.from }}</h2>
+    <pre class="text">{{ v.excerpt.text|link_ids }}</pre>
+  {% endif %}
+
+  {% if v.relations %}
+  <h2>Links</h2>
+  <ul class="relations">
+  {% for label, ref, title in v.relations %}
+    <li><span class="rel">{{ label }}</span>
+      {% if "://" in ref %}<a href="{{ ref }}">{{ ref }}</a>{% else %}<a href="{{ url_for('pages.item', ident=ref.split('#')[0].split('@')[0]) }}">{{ title }}</a> <code>{{ ref }}</code>{% endif %}</li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+<aside>
+  <h2>About</h2>
+  <dl class="facts">{% for label, value in v.facts %}<dt>{{ label }}</dt><dd>{{ value|link_ids }}</dd>{% endfor %}</dl>
+  {% if v.renditions %}
+  <h2>Content</h2>
+  <ul class="files">
+  {% for r in v.renditions %}
+    <li><a href="{{ url_for('files.rendition', ident=v.id, name=r.name, sub=file_of.get(r.name, '')) }}">{{ r.label }}</a>
+      <span class="meta">{{ r.type }}{% if r.size %}, {{ r.size }}{% endif %} · #{{ r.name }}</span>
+      <a class="dl" href="{{ url_for('files.rendition', ident=v.id, name=r.name, sub=file_of.get(r.name, ''), download=1) }}" title="download">⤓</a>
+      {% if r.where %}<div class="meta">{{ r.where|join('; ') }}</div>{% endif %}</li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+  {% if v.links %}
+  <h2>Elsewhere</h2>
+  <ul class="facets">{% for label, url in v.links %}<li><a href="{{ url }}">{{ label }}</a></li>{% endfor %}</ul>
+  {% endif %}
+</aside>
+</div>
+{% endblock %}

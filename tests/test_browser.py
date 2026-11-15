@@ -300,7 +300,8 @@ def test_the_addon_packs(tmp_path):
     with zipfile.ZipFile(xpi) as z:
         names = set(z.namelist())
         m = json.loads(z.read("manifest.json"))
-    assert {"manifest.json", "background.js", "options.html", "options.js", "icons/kb-added.svg"} <= names
+    assert {"manifest.json", "background.js", "options.html", "options.js", "web.html", "web.js",
+            "icons/kb-added.svg"} <= names
     assert m["browser_specific_settings"]["gecko"]["id"] == connector.ADDON_ID
     assert "nativeMessaging" in m["permissions"]
     assert browser.xpi_info(xpi) == {"id": connector.ADDON_ID, "version": m["version"], "signed": False}
@@ -415,17 +416,22 @@ def test_similar_without_embeddings_is_by_words(kb):
 
 
 def test_similar_from_the_browser(named, kb):
+    """The add-on's Show similar knowledge is kb web's /similar?url=, asked through the native host."""
     a = _note(kb, "Coherent noise in the TPC", "Coherent noise on the TPC wires.", "https://arxiv.org/pdf/2601.01234")
     authoring.add(kb, "document", ["https://h.org/b"], {"title": "TPC wire noise", "summary": "Coherent noise on TPC wires.",
                   "creators": ["B"], "doctype": "note", "date": "2026-01-01", "identifiers": {"doi": "10.1234/x"}},
                   fetch=False, guess=False)
     c = Client(Route("local"), {})
     try:
-        r = c.call("similar", context=named, url="https://arxiv.org/pdf/2601.01234")
-        assert r["of"][0]["id"] == a.id and r["method"] == "words"
-        assert r["results"][0]["url"] == "https://doi.org/10.1234/x" and r["results"][0]["creators"] == ["B"]
-        with pytest.raises(KBError, match="not in"):
-            c.call("similar", context=named, url="https://h.org/none")
+        r = c.call("web", context=named, path="/similar", query={"url": "https://arxiv.org/pdf/2601.01234"})
+        assert r["status"] == 302 and r["headers"]["Location"].endswith(f"/item/{a.id}/similar")
+        r = c.call("web", context=named, path=f"/item/{a.id}/similar")
+        import base64
+        html = base64.b64decode(r["body"]).decode()
+        assert r["status"] == 200 and "TPC wire noise" in html and "https://doi.org/10.1234/x" in html
+        assert "by words" in html
+        r = c.call("web", context=named, path="/similar?url=https://h.org/none")
+        assert r["status"] == 404
     finally:
         c.close()
     out = CliRunner().invoke(main, ["-C", str(kb.root), "item", "similar", a.id])

@@ -22,7 +22,7 @@ The native host answers itself, or relays to a kb elsewhere along a *route*
 
 Between the host and a remote kb, messages are JSON lines.  Requests are
 ``{"id": N, "op": OP, ...}`` (OP: hello, contexts, info, lookup, add, jobs,
-similar); replies ``{"id": N, "ok": true, "result": ...}`` or
+web); replies ``{"id": N, "ok": true, "result": ...}`` or
 ``{"id": N, "ok": false, "error": "one line"}``; and the server may send
 *events* (``{"event": "job", "job": {...}}``) when an add it started ends.
 
@@ -329,6 +329,7 @@ class Job:
     started: float
     pid: int | None = None
     target: str | None = None
+    store: str | None = None        # the store's directory
 
     @property
     def base(self) -> Path:
@@ -359,7 +360,7 @@ class Job:
     def state(self) -> dict:
         """The job as the add-on sees it: state running, done or failed, with the item or the error."""
         out = {"id": self.id, "url": self.url, "context": self.context, "mode": self.mode,
-               "started": self.started, "target": self.target}
+               "started": self.started, "target": self.target, "store": self.store}
         rc = self.base.with_suffix(".rc")
         if not rc.exists():
             if self._alive() and time.time() - self.started < JOB_LIMIT:
@@ -379,9 +380,12 @@ class Job:
         return out | {"state": "failed", "error": why.removeprefix("Error: ")}
 
 
-def all_jobs() -> list[Job]:
+def all_jobs(store: Path | str | None = None) -> list[Job]:
+    """The jobs kept, oldest first; with STORE, those adding to the store in that directory."""
     d = jobs_dir()
     jobs = [j for j in (Job.load(p) for p in d.glob("*.json")) if j] if d.is_dir() else []
+    if store is not None:
+        jobs = [j for j in jobs if j.store == str(store)]
     return sorted(jobs, key=lambda j: j.started)
 
 
@@ -399,11 +403,11 @@ def _prune() -> None:
 _RUNNER = 'out=$1 err=$2 rc=$3; shift 3; "$@" >"$out" 2>"$err"; echo $? >"$rc.tmp"; mv "$rc.tmp" "$rc"'
 
 
-def add_argv(ctx_name: str, url: str, mode: str, target: str | None, doctype: str, creators: list[str],
+def add_argv(store: Path, url: str, mode: str, target: str | None, doctype: str, creators: list[str],
              max_pages: int) -> list[str]:
-    """The kb add command line of an add from the browser.  DOCTYPE and CREATORS are defaults: what the
-    page says of itself (its author meta tag) comes first."""
-    argv = [sys.executable, "-m", "kb", "--context", ctx_name, "add", url, "--json", "--via", VIA,
+    """The kb add command line of an add from the browser (or kb web), for the store in STORE.  DOCTYPE and
+    CREATORS are defaults: what the page says of itself (its author meta tag) comes first."""
+    argv = [sys.executable, "-m", "kb", "-C", str(store), "add", url, "--json", "--via", VIA,
             "--default", f"doctype={doctype}", "--default", "creators=" + json.dumps(creators)]
     if mode != "plain":
         argv += ["--spider", "--max-pages", str(max_pages if "spider" in mode else 1)]
@@ -418,8 +422,9 @@ def add_argv(ctx_name: str, url: str, mode: str, target: str | None, doctype: st
 DOCTYPES = {"plain": "other", "whole": "manual"}
 
 
-def start_add(msg: dict) -> Job:
-    """Start kb add for the request MSG (url, context, mode or spider/mirror, source, doctype, creators)."""
+def start_add(msg: dict, ctx=None) -> Job:
+    """Start kb add for the request MSG (url, context, mode or spider/mirror, source, doctype, creators), to
+    the store of CTX (a config.StoreContext), else of the context MSG names."""
     from .items import Store
     url = (msg.get("url") or "").strip()
     if urlsplit(url).scheme not in ("http", "https"):
@@ -428,9 +433,8 @@ def start_add(msg: dict) -> Job:
                                "spider" if msg.get("spider") else "mirror" if msg.get("mirror") else "plain")
     if mode not in MODES:
         raise KBError(f"mode {mode!r}: one of {', '.join(MODES)}")
-    ctx = context_store(msg.get("context"))
-    running = [j for j in all_jobs() if j.url == url and j.context == ctx.name
-               and j.state()["state"] == "running"]
+    ctx = ctx or context_store(msg.get("context"))
+    running = [j for j in all_jobs(ctx.location) if j.url == url and j.state()["state"] == "running"]
     if running:
         raise KBError(f"{url} is being added already (since {time.strftime('%H:%M', time.localtime(running[0].started))})")
     target = None
@@ -448,12 +452,12 @@ def start_add(msg: dict) -> Job:
     creators = [c.strip() for c in (msg.get("creators") or []) if c and c.strip()]
     creators = creators or [urlsplit(url).hostname or "unknown"]      # the site, when the page names no author
     doctype = msg.get("doctype") or DOCTYPES["plain" if mode == "plain" else "whole"]
-    argv = add_argv(ctx.name, url, mode, target, doctype, creators, int(msg.get("max_pages") or 200))
+    argv = add_argv(ctx.location, url, mode, target, doctype, creators, int(msg.get("max_pages") or 200))
     d = jobs_dir()
     d.mkdir(parents=True, exist_ok=True)
     _prune()
     job = Job(time.strftime("%Y%m%d-%H%M%S-") + pysecrets.token_hex(3), url, ctx.name, mode, argv, time.time(),
-              target=target)
+              target=target, store=str(ctx.location))
     b = job.base
     proc = subprocess.Popen(["/bin/sh", "-c", _RUNNER, "kb-job", str(b.with_suffix(".out")),
                              str(b.with_suffix(".err")), str(b.with_suffix(".rc")), *argv],
@@ -566,7 +570,7 @@ def _op_lookup(s: Session, msg: dict) -> dict:
     from .items import Store
     ctx = context_store(msg.get("context"))
     urls = msg.get("urls") or ([msg["url"]] if msg.get("url") else [])
-    running = {j.url: j for j in all_jobs() if j.context == ctx.name and j.state()["state"] == "running"}
+    running = {j.url: j for j in all_jobs(ctx.location) if j.state()["state"] == "running"}
     kb = Store.open(ctx.location, readonly=True)
     try:
         out = {}
@@ -580,54 +584,16 @@ def _op_lookup(s: Session, msg: dict) -> dict:
         kb.close()
 
 
-def web_url(data: dict) -> str | None:
-    """Where an item can be read on the web: its URL, its arXiv abstract page, its DOI, else a rendition's URL."""
-    ids = data.get("identifiers") or {}
-    if ids.get("url"):
-        return ids["url"]
-    if ids.get("arxiv"):
-        return f"https://arxiv.org/abs/{ids['arxiv']}"
-    if ids.get("doi"):
-        return f"https://doi.org/{ids['doi']}"
-    for r in data.get("renditions", []):
-        for loc in r.get("locations", []):
-            if loc.get("type") == "url" and loc.get("url"):
-                return loc["url"]
-    return None
-
-
-def _brief_item(kb, ident: str) -> dict:
-    d = kb.get(ident).data
-    return {"id": ident, "kind": d.get("kind"), "title": d.get("title"), "summary": d.get("summary"),
-            "url": web_url(d), "date": d.get("date"), "creators": d.get("creators", [])[:5],
-            "doctype": d.get("doctype"), "subject": d.get("subject", []), "status": d.get("status")}
-
-
-def _op_similar(s: Session, msg: dict) -> dict:
-    """Items like those the store holds for URL (or IDS): by meaning, else by words (kb.search.similar)."""
-    from .items import Store
-    from .search import similar
-    ctx = context_store(msg.get("context"))
-    kb = Store.open(ctx.location, readonly=True)
-    try:
-        ids = list(msg.get("ids") or [])
-        if not ids and msg.get("url"):
-            ids = [i["id"] for i in lookup(kb, msg["url"])["items"]]
-        if not ids:
-            raise KBError(f"{msg.get('url') or 'nothing'} is not in {kb.cfg.name}")
-        got = similar(kb, ids, int(msg.get("limit") or 20))
-        rows = [_brief_item(kb, r["id"]) | {"score": r["score"], "rendition": r.get("rendition"),
-                                             "page": r.get("page")} for r in got["rows"]]
-        return {"store": kb.cfg.name, "context": ctx.name, "of": [_brief_item(kb, i) for i in ids],
-                "method": got["method"], "model": got.get("model"), "note": got["note"], "results": rows}
-    finally:
-        kb.close()
-
-
 def _op_add(s: Session, msg: dict) -> dict:
     job = start_add(msg)
     s.watch(job)
     return {"job": job.state()}
+
+
+def _op_web(s: Session, msg: dict) -> dict:
+    """A request of kb web's pages, answered in-process (no port): see kb.web.bridge."""
+    from .web.bridge import call
+    return call(context_store(msg.get("context")), msg)
 
 
 def _op_jobs(s: Session, msg: dict) -> dict:
@@ -637,7 +603,7 @@ def _op_jobs(s: Session, msg: dict) -> dict:
 
 
 OPS = {"hello": _op_hello, "contexts": _op_contexts, "info": _op_info, "lookup": _op_lookup, "add": _op_add,
-       "jobs": _op_jobs, "similar": _op_similar}
+       "jobs": _op_jobs, "web": _op_web}
 
 
 # -- links: to a kb that answers, here or along a route ------------------------------------------

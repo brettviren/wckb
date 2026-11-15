@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "_items.html" import rows as item_rows %}
+{% block title %}Like {{ rec.data.title or rec.id }}{% endblock %}
+{% block main %}
+<h1>Similar knowledge</h1>
+<p class="lead">Like <a href="{{ url_for('pages.item', ident=rec.id) }}">{{ rec.data.title or rec.id }}</a> <code>{{ rec.id }}</code>
+  {% if web %}<a class="out" href="{{ web }}" title="on the web">↗</a>{% endif %}</p>
+<p class="note">{{ got.note }}</p>
+{% if rows %}{{ item_rows(rows, "cosine" if got.method == "meaning" else None) }}
+{% else %}<p>Nothing like it in the store yet.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Artifacts{% endblock %}
+{% block main %}
+<h1>Artifacts</h1>
+<p class="note">Technotes, demos and notebooks made to present what the store holds; newest first.</p>
+<ol class="items">
+{% for a in rows %}
+  <li><a class="title" href="{{ url_for('pages.item', ident=a.id) }}">{{ a.title }}</a>
+    <div class="meta">{{ a.doctype }}{% if a.date %} · {{ a.date }}{% endif %} · {{ a.provenance }} · {{ a.inputs }} input{{ "" if a.inputs == 1 else "s" }} · <code>{{ a.id }}</code>
+      {% if a.stale %}<span class="badge stale" title="{{ a.stale|join('; ') }}">stale</span>{% endif %}</div>
+    {% if a.summary %}<p class="summary">{{ a.summary }}</p>{% endif %}</li>
+{% else %}
+  <li>No artifacts yet (kb artifact --help).</li>
+{% endfor %}
+</ol>
+{% endblock %}

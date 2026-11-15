@@ -138,6 +138,30 @@ def tags(kb: Store) -> dict[str, int]:
     return dict(sorted(out.items()))
 
 
+def kinds(kb: Store) -> dict[str, int]:
+    """Current items by kind."""
+    out: dict[str, int] = {}
+    for ident, kind in kb.conn.execute("SELECT id, kind FROM items"):
+        if kb.is_current(ident):
+            out[kind] = out.get(kind, 0) + 1
+    return dict(sorted(out.items()))
+
+
+def subject_children(kb: Store, prefix: str = "") -> dict[str, int]:
+    """The subjects one level below PREFIX ('' for the top), with how many items are at or below each."""
+    prefix = prefix.strip("/")
+    out: dict[str, int] = {}
+    for subject, n in subjects(kb).items():
+        if prefix and not (subject == prefix or subject.startswith(prefix + "/")):
+            continue
+        rest = subject[len(prefix):].strip("/") if prefix else subject
+        if not rest:
+            continue
+        child = (prefix + "/" if prefix else "") + rest.split("/")[0]
+        out[child] = out.get(child, 0) + n
+    return dict(sorted(out.items()))
+
+
 def subjects(kb: Store) -> dict[str, int]:
     out: dict[str, int] = {}
     for r in kb.conn.execute("SELECT subject, id FROM subjects"):

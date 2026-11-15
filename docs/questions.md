@@ -455,6 +455,30 @@ Status:
   Firefox from Flatpak can't start programs outside its sandbox: a local
   HTTP server (decisions/0006, rejected for now) would be the way.
 
+## W. The web UI (see decisions/0007)
+
+**W1. What should kb web show next?** *(open)*
+- Topics and notes rendered as Markdown (a Markdown library as a
+  dependency of the extra), with their citations as links. Bundles in the
+  inbox, with their reviews (rendering.md). Staleness and `kb lint`
+  findings. A page of the item graph.
+
+**W2. Should kb web write?** *(open)*
+- Today only through jobs (`kb add`). Editing tags and summaries, linking,
+  recording a review, accepting a bundle: each would need the autonomy
+  rules (who is the user? the person at the browser, never an agent) and
+  an event naming kb web as the tool.
+
+**W3. Several stores and neighbors.** *(open)*
+- kb web serves one store. Search with `--reach`, a store switcher, and
+  pages of neighbors' items (read-only) would follow the add-on's profiles
+  (F5).
+
+**W4. Serving a group.** *(open)*
+- On a network address kb web has one token for everyone. A group's
+  read-only snapshot served to its members would want accounts (or a
+  proxy's single sign-on), and access levels per item (`access`).
+
 ## G. Git, forges and secrets
 
 **G2. API tokens vs git credentials.** *(open)*

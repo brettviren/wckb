@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Add{% endblock %}
+{% block main %}
+<h1>Add a web page</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form class="form" action="{{ url_for('pages.add') }}" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Address <input type="url" name="url" value="{{ form.get('url', '') }}" required placeholder="https://…"></label>
+  <fieldset><legend>What to read</legend>
+    {% set labels = {"plain": "the page", "spider": "the page and the pages it links to (spider)", "mirror": "the page and the files it loads (mirror)", "spider+mirror": "the pages it links to, with the files they load"} %}
+    {% for m in modes %}<label class="inline"><input type="radio" name="mode" value="{{ m }}"{% if form.get('mode', 'plain') == m %} checked{% endif %}> {{ labels[m] }}</label>{% endfor %}
+  </fieldset>
+  <label>Source (where copies are kept; optional)
+    <input type="text" name="source" list="sources" value="{{ form.get('source', '') }}" placeholder="src-… or /path">
+    <datalist id="sources">{% for s in sources %}<option value="{{ s.id }}">{{ s.title }}{% if s.here %} ({{ s.here }}){% endif %}</option>{% endfor %}</datalist>
+  </label>
+  <label>Type (when the page doesn't say)
+    <select name="doctype"><option value="">{{ defaults.plain }} (a page), {{ defaults.whole }} (spidered)</option>
+      {% for d in doctypes %}<option{% if form.get('doctype') == d %} selected{% endif %}>{{ d }}</option>{% endfor %}</select>
+  </label>
+  <label>Creator (when the page names none; default: the site)
+    <input type="text" name="creators" value="{{ form.get('creators', '') }}"></label>
+  <label>At most this many pages (spider) <input type="number" name="max_pages" min="1" value="{{ form.get('max_pages', 200) }}"></label>
+  <button>Add</button>
+</form>
+<p class="note">kb adds it in the background (kb add, as the browser add-on does); see <a href="{{ url_for('pages.jobs') }}">Jobs</a>.</p>
+{% endblock %}

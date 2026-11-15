@@ -778,3 +778,17 @@ store already ([howto/browser](howto/browser.md),
   puts the add-on in a Firefox profile; `kb browser pack` writes it for
   installing from Firefox. Release Firefox wants it signed by Mozilla
   (questions F7).
+
+## 21. The web UI
+
+`kb web` serves a store as web pages: search, browse, items with their
+links and files, similar items, artifacts, and a form to add URLs
+([howto/web](howto/web.md), [decision 0007](decisions/0007-web-ui.md)).
+It is a Flask app (optional) of server-rendered pages that need no
+JavaScript, one blueprint per area, over the same logic modules as the
+CLI. It reads the store read-only; adds are the browser connector's jobs.
+It is reached over TCP (a token, a Host check, CSRF fields), over a Unix
+socket (its owner only; `ssh -L` forwards it), or with no port by the
+add-on, whose viewer asks kb for each page through the native host.
+Files from the store are served sandboxed, so a page added from the web
+never acts as kb web.

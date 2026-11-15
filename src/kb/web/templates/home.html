@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_items.html" import rows %}
+{% block title %}Home{% endblock %}
+{% block main %}
+<form class="big-search" action="{{ url_for('pages.search') }}" method="get" role="search">
+  <input type="search" name="q" placeholder="Search {{ store_name }}" autofocus aria-label="Search">
+  <button>Search</button>
+</form>
+<div class="columns">
+  <section>
+    <h2>Recently added</h2>
+    {{ rows(recent) }}
+    <p><a href="{{ url_for('pages.browse') }}">Browse everything →</a></p>
+  </section>
+  <aside>
+    <h2>Kinds</h2>
+    <ul class="facets">{% for k, n in kinds.items() %}<li><a href="{{ url_for('pages.browse', kind=k) }}">{{ k }}</a> <span>{{ n }}</span></li>{% endfor %}</ul>
+    {% if subjects %}<h2>Subjects</h2>
+    <ul class="facets">{% for s, n in subjects.items() %}<li><a href="{{ url_for('pages.browse', subject=s) }}">{{ s }}</a> <span>{{ n }}</span></li>{% endfor %}</ul>{% endif %}
+    <h2>Add</h2>
+    <form action="{{ url_for('pages.add') }}" method="get"><input type="url" name="url" placeholder="https://…" aria-label="URL to add"> <button>Add…</button></form>
+    {% if jobs %}<h2>Last adds</h2>
+    <ul class="facets">{% for j in jobs %}<li>{% if j.item %}<a href="{{ url_for('pages.item', ident=j.item) }}">{{ j.title or j.url }}</a>{% else %}{{ j.url }}{% endif %} <span class="badge {{ j.state }}">{{ j.state }}</span></li>{% endfor %}</ul>{% endif %}
+  </aside>
+</div>
+{% endblock %}

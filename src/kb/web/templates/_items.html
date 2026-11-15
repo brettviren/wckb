@@ -1,0 +1,22 @@
+{# One row per item: rows have id, kind, title, summary, status; optional score, snip, rendition, page, web, date, creators. #}
+{% macro rows(items, score=None) %}
+<ol class="items">
+{% for r in items %}
+  <li>
+    {% if score == "cosine" and r.score is not none %}<span class="score" title="cosine similarity">{{ "%.2f"|format(r.score) }}</span>{% endif %}
+    <a class="title" href="{{ url_for('pages.item', ident=r.id) }}">{{ r.title or r.id }}</a>
+    {% if r.web %}<a class="out" href="{{ r.web }}" title="on the web">↗</a>{% endif %}
+    <div class="meta">
+      <span class="kind">{{ r.kind }}</span>
+      {% if r.status %}<span class="badge {{ r.status }}">{{ r.status }}</span>{% endif %}
+      {% if not r.current and r.current is defined %}<span class="badge old">replaced</span>{% endif %}
+      {% if r.date %}· {{ r.date }}{% endif %}
+      {% if r.creators %}· {{ r.creators|join(', ') }}{% endif %}
+      · <code>{{ r.id }}</code>
+      {% if r.rendition %}· in #{{ r.rendition }}{% if r.page %}, page {{ r.page }}{% endif %}{% endif %}
+    </div>
+    {% if r.snip %}<p class="snip">{{ r.snip|snip }}</p>{% elif r.summary %}<p class="summary">{{ r.summary }}</p>{% endif %}
+  </li>
+{% endfor %}
+</ol>
+{% endmacro %}

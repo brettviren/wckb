@@ -105,6 +105,22 @@ class Lookup:
         return None
 
 
+def web_url(data: dict) -> str | None:
+    """Where an item can be read on the web: its URL, its arXiv abstract page, its DOI, else a rendition's URL."""
+    ids = data.get("identifiers") or {}
+    if ids.get("url"):
+        return ids["url"]
+    if ids.get("arxiv"):
+        return f"https://arxiv.org/abs/{ids['arxiv']}"
+    if ids.get("doi"):
+        return f"https://doi.org/{ids['doi']}"
+    for r in data.get("renditions", []):
+        for loc in r.get("locations", []):
+            if loc.get("type") == "url" and loc.get("url"):
+                return loc["url"]
+    return None
+
+
 # -- view models ----------------------------------------------------------------------
 
 def _excerpt(text: str) -> str:

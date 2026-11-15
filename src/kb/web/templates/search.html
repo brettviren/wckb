@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_items.html" import rows as item_rows %}
+{% block title %}{{ q or "Search" }}{% endblock %}
+{% block main %}
+<form class="big-search" action="{{ url_for('pages.search') }}" method="get" role="search">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search {{ store_name }}" aria-label="Search">
+  <select name="mode" aria-label="Search by">{% for m, label in modes.items() %}<option value="{{ m }}"{% if m == mode %} selected{% endif %}>by {{ label }}</option>{% endfor %}</select>
+  <button>Search</button>
+</form>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if q and not error %}
+  <p class="note">{{ rows|length }} item{{ "" if rows|length == 1 else "s" }} for “{{ q }}”, by {{ modes[mode] }}.</p>
+  {{ item_rows(rows, "cosine" if mode == "semantic" else None) }}
+{% endif %}
+{% endblock %}

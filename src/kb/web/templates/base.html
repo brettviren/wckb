@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="kb-web" content="1">
+<title>{% block title %}kb{% endblock %} · {{ store_name }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='kb.css') }}">
+{% block head %}{% endblock %}
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="{{ url_for('pages.home') }}">kb <span>{{ store_name }}</span></a>
+  <form class="find" action="{{ url_for('pages.search') }}" method="get" role="search">
+    <input type="search" name="q" value="{{ q or '' }}" placeholder="Search {{ store_name }}" aria-label="Search">
+  </form>
+  <nav>{% for e in nav %}<a href="{{ url_for(e.endpoint) }}"{% if request.endpoint == e.endpoint %} class="here"{% endif %}>{{ e.label }}</a>{% endfor %}</nav>
+</header>
+<main>
+{% block main %}{% endblock %}
+</main>
+<footer>kb web · store {{ store_name }} ({{ ctx.location }})</footer>
+</body>
+</html>
