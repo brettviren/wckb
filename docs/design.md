@@ -768,6 +768,8 @@ store already ([howto/browser](howto/browser.md),
 - **Stateless kb.** Each request names its store context (resolved by name
   only: the browser has no working directory) and source, so the add-on
   can come to switch between several.
+- **Similar knowledge.** On a page in the store, the button opens a tab of
+  the store's items nearest in meaning (`kb item similar`).
 - **Adds are jobs**, detached `kb add` processes that outlive the add-on's
   background page; the add-on is told when one ends.
 - **Defaults, not facts.** The doctype and creators the browser supplies

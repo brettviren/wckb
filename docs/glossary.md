@@ -799,11 +799,20 @@ to be right; please fix the other place.
   the *route*. Each request names its store context and source; the add-on
   keeps them as *add-on profiles* (a name, a context, a source; one is used
   today). An add runs as a *job*: `kb add` in a detached process, its
-  output under `~/.cache/wckb/browser/jobs/`. A URL looked up is *added*,
-  *covered* (within a web document's scope) or not in the store.
+  output under `~/.cache/wckb/browser/jobs/`. A URL looked up is *added*
+  (an item has it, or an identifier it names: an arXiv paper, a DOI),
+  *covered* (within a web document's scope) or not in the store. On an
+  added page the button shows *similar knowledge* (`kb item similar`).
   *Code:* `kb.browser` (the add-on, install, profiles), `kb.connector`
   (the protocol, sessions, jobs, routes); the add-on in
   `kb/data/browser/firefox/`. See [decision 0006](decisions/0006-browser-connector.md).
+
+**similar** (`kb item similar`)
+: The items nearest in meaning to an item: its own vectors, averaged, are
+  the query (nothing is embedded when it has them), and the nearest of the
+  other items' vectors win; without embeddings, the words of its title and
+  summary are searched instead (*by words*). *Code:* `embed.similar`,
+  `search.similar`.
 
 **route** (browser connector)
 : Where the native host finds kb: `local` (this computer),

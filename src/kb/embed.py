@@ -44,6 +44,8 @@ from .items import Store
 log = logging.getLogger(__name__)
 
 CHUNK_CHARS = 1500
+#: sqlite-vec answers at most this many nearest neighbours a query.
+VEC_K_MAX = 4096
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS vectors (
@@ -298,7 +300,7 @@ def _nearest(db, identity: str, q: list[float], hashes: set[str], limit: int) ->
     nearest by sqlite-vec when there is enough of them among the nearest, else all of them, in Python."""
     table = _space(db, identity, len(q))
     if table is not None:
-        k = max(limit * 20, 200)
+        k = min(max(limit * 20, 200), VEC_K_MAX)
         near = db.execute(f"SELECT v.text_hash, n.distance FROM (SELECT rowid, distance FROM {table} "
                           f"WHERE embedding MATCH ? AND k = ?) n JOIN vectors v ON v.rowid = n.rowid",
                           (_pack(q), k)).fetchall()
@@ -315,3 +317,74 @@ def _nearest(db, identity: str, q: list[float], hashes: set[str], limit: int) ->
 
 def text_hash(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _store_identity(kb: Store, db, hashes: set[str]) -> str | None:
+    """The model with the most vectors of this store's texts in the cache (when none is configured)."""
+    best, n = None, 0
+    for identity, in db.execute("SELECT DISTINCT identity FROM vectors").fetchall():
+        have = sum(1 for (h,) in db.execute("SELECT text_hash FROM vectors WHERE identity = ?", (identity,))
+                   if h in hashes)
+        if have > n:
+            best, n = identity, have
+    return best
+
+
+def similar(kb: Store, ids: list[str], limit: int = 20, embedder=None) -> dict:
+    """Items nearest in meaning to the items IDS: the mean of their own vectors (head and text chunks) is
+    the query, so nothing is sent to the embedding service when they have vectors.  Their texts without
+    vectors are embedded first, when a service is configured (EMBEDDER, else [embed]).  Without one, the
+    model whose vectors of this store's texts are most numerous in the cache is used.
+
+    Returns results (item ID, cosine similarity, rendition, page; best first, IDS left out), the model's
+    identity, how many texts were embedded now, and how many of the store's texts have vectors."""
+    if embedder is None:
+        try:
+            embedder = Embedder.from_config(kb)
+        except KBError:
+            embedder = None
+    rows = kb.conn.execute("SELECT id, rendition, page, hash FROM fts").fetchall()
+    by_hash: dict[str, list] = {}
+    for r in rows:
+        by_hash.setdefault(r["hash"], []).append(r)
+    mine = {r["hash"] for r in rows if r["id"] in ids}
+    if not mine:
+        raise KBError(f"{', '.join(ids)}: not in the search index (kb store reindex)")
+    db = _vdb(kb)
+    try:
+        identity = _identity(embedder) if embedder is not None else _store_identity(kb, db, set(by_hash))
+        if identity is None:
+            raise KBError("no embedding service, and no vectors of this store's texts: kb config set embed "
+                          "'{\"url\": ..., \"model\": ...}', then kb store embed")
+        have = {h: _unpack(b, d) for h, d, b in db.execute(
+            "SELECT text_hash, dim, vec FROM vectors WHERE identity = ?", (identity,)) if h in mine}
+        made = 0
+        todo = sorted(mine - set(have))
+        if todo and embedder is not None:
+            texts = index_texts(kb)
+            vecs = _documents(embedder, [texts[h] for h in todo])
+            db.execute("BEGIN IMMEDIATE")
+            db.executemany("INSERT OR REPLACE INTO vectors VALUES (?,?,?,?)",
+                           [(identity, h, len(v), _pack(_norm(v))) for h, v in zip(todo, vecs)])
+            db.execute("COMMIT")
+            have.update({h: _norm(v) for h, v in zip(todo, vecs)})
+            made = len(todo)
+        if not have:
+            raise KBError(f"{', '.join(ids)}: no vectors by {identity}, and no embedding service to make them "
+                          "(kb config set embed ..., then kb store embed)")
+        dim = len(next(iter(have.values())))
+        q = _norm([sum(v[i] for v in have.values()) for i in range(dim)])
+        others = set(by_hash) - mine
+        scores = _nearest(db, identity, q, others, limit)
+        covered = sum(1 for (h,) in db.execute("SELECT text_hash FROM vectors WHERE identity = ?", (identity,))
+                      if h in by_hash)
+    finally:
+        db.close()
+    best: dict[str, tuple] = {}
+    for h, s in scores.items():
+        for r in by_hash[h]:
+            if r["id"] not in ids and s > best.get(r["id"], (-2.0,))[0]:
+                best[r["id"]] = (s, r["rendition"], r["page"])
+    results = sorted(((i, *v) for i, v in best.items()), key=lambda t: -t[1])
+    return {"identity": identity, "results": results, "embedded": made, "vectors": covered,
+            "texts": len(by_hash)}

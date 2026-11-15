@@ -199,7 +199,7 @@ def group(name, help_text, parent=None, hidden=False, order=()):
 
 
 item_grp = group("item", "Items: change, correct, withdraw, link, edit, inspect derivation, schemas.",
-                 order=["set", "link", "links", "edit", "supersede", "retract", "content", "checkout", "checkin",
+                 order=["set", "link", "links", "similar", "edit", "supersede", "retract", "content", "checkout", "checkin",
                         "deps", "graph", "stale", "stamp", "schema"])
 rendition_grp = group("rendition", "Renditions of an item: add, mirror, extract text, get a file, verify.",
                       order=["path", "add", "extract", "summary", "transforms", "locate", "verify"])
@@ -741,6 +741,25 @@ def item_link_cmd(c, ref, relation, other, note, remove):
 
 
 item_link_cmd.help = item_link_cmd.help.replace("{relations}", _relations_help())
+
+
+@command(item_grp, "similar", no_args_is_help=True)
+@click.argument("refs", nargs=-1, required=True)
+@click.option("--limit", default=10, show_default=True)
+@click.option("--old", "include_old", is_flag=True, help="Include superseded and retracted items.")
+@click.option("--json", "json_out", is_flag=True)
+@pass_ctx
+def item_similar_cmd(c, refs, limit, include_old, json_out):
+    """Items like REFS, by meaning: their own vectors are the query (what they have not got is embedded
+    first, if an embedding service is set up). Without embeddings, by the words of their titles and
+    summaries; kb says which."""
+    from .search import similar
+    kb = c.kb
+    got = similar(kb, [kb.get(r).id for r in refs], limit, include_old)
+    if json_out:
+        return ui.emit_json(got)
+    ui.info(got["note"])
+    ui.item_list(got["rows"], long=True)
 
 
 @command(item_grp, "links", no_args_is_help=True)

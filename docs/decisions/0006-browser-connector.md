@@ -48,7 +48,7 @@ install`, opens nothing to other programs, and the host can be a relay.
    failures come back as one-line errors ("Permission denied (publickey)").
 
 3. **One protocol, JSON objects.** Requests `{"id", "op", ...}` (`hello`,
-   `contexts`, `info`, `lookup`, `add`, `jobs`), replies
+   `contexts`, `info`, `lookup`, `add`, `jobs`, `similar`), replies
    `{"id", "ok", "result"|"error"}`, and events (`{"event": "job"}`) when
    an add ends. Native framing (a 32-bit length) between Firefox and the
    host, JSON lines between the host and a remote kb, so the remote side
@@ -76,7 +76,9 @@ install`, opens nothing to other programs, and the host can be a relay.
 
 7. **Lookups are SQL on the query tables.** A URL is `added` when a
    current item has it as an `identifiers.url` or as a rendition's `url`
-   location (fragment dropped, trailing slash either way), and `covered`
+   location (fragment dropped, trailing slash either way), or an
+   identifier the URL names (`metadata.url_identifiers`: an arXiv abstract
+   page's paper, whose PDF is what kb keeps; a DOI), and `covered`
    when it is within the scope of a web document read page by page. The
    store is opened read-only for each request.
 
@@ -102,6 +104,12 @@ install`, opens nothing to other programs, and the host can be a relay.
     unlisted`, once per version), an unsigned add-on is tried with
     about:debugging (for a session) or kept in Developer Edition, Nightly
     or ESR with `xpinstall.signatures.required` false.
+
+11. **On a page in the store, the button shows similar knowledge**
+    (added 2026-11-15, from first use): a tab (`similar.html`, an add-on
+    page) listing the store's items nearest in meaning (`similar`, as
+    `kb item similar`), by the item's own vectors, else by words. The tab
+    asks kb through the background page, like the settings page.
 
 ## Not done
 

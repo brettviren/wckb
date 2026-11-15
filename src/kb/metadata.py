@@ -133,6 +133,20 @@ def arxiv_id(text: str) -> str | None:
     return (m[1] + (m[2] or "")) if m else None
 
 
+def url_identifiers(url: str) -> dict[str, str]:
+    """Identifiers a URL names by itself, as kb records them, without asking anyone: an arXiv paper
+    (``/abs/ID``, ``/pdf/ID``, ...: the ID without its version) and a DOI (``doi.org/DOI``)."""
+    out = {}
+    ident = arxiv_id(url)
+    if ident:
+        m = re.fullmatch(_ARXIV_ID, ident)
+        out["arxiv"] = m[1] if m else ident
+    p = urllib.parse.urlsplit(url)
+    if p.hostname in ("doi.org", "dx.doi.org", "www.doi.org") and p.path.startswith("/10."):
+        out["doi"] = urllib.parse.unquote(p.path[1:])
+    return out
+
+
 def from_arxiv(ident: str, timeout: float = 30) -> Found:
     """What arXiv's API says of the paper IDENT (a version, if given, else the latest)."""
     url = f"{ARXIV_API}?{urllib.parse.urlencode({'id_list': ident})}"

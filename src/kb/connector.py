@@ -21,8 +21,9 @@ The native host answers itself, or relays to a kb elsewhere along a *route*
   a token first, whose secret spec is ``token``.
 
 Between the host and a remote kb, messages are JSON lines.  Requests are
-``{"id": N, "op": OP, ...}``; replies ``{"id": N, "ok": true, "result": ...}``
-or ``{"id": N, "ok": false, "error": "one line"}``; and the server may send
+``{"id": N, "op": OP, ...}`` (OP: hello, contexts, info, lookup, add, jobs,
+similar); replies ``{"id": N, "ok": true, "result": ...}`` or
+``{"id": N, "ok": false, "error": "one line"}``; and the server may send
 *events* (``{"event": "job", "job": {...}}``) when an add it started ends.
 
 Every request names its store context, so the host keeps no state about
@@ -277,17 +278,21 @@ def _variants(url: str) -> list[str]:
 
 def lookup(kb, url: str) -> dict:
     """What the store holds for URL: ``added`` (current items with the URL as an identifier or a rendition's
-    location), ``covered`` (within the scope of a web document read page by page), or ``none``."""
+    location, or with an identifier the URL names: an arXiv abstract page's paper, a DOI), ``covered``
+    (within the scope of a web document read page by page), or ``none``."""
+    from .metadata import url_identifiers
     from .spider import normalize
     urls = _variants(url)
     marks = ",".join("?" * len(urls))
+    named = url_identifiers(url.split("#", 1)[0])
+    by_ids = "".join(" UNION SELECT id FROM identifiers WHERE scheme = ? AND value = ?" for _ in named)
     current = ("NOT EXISTS (SELECT 1 FROM refs s WHERE s.dst = x.id AND s.rel IN ('supersedes', 'retracts'))")
     q = (f"SELECT DISTINCT x.id FROM ("
          f" SELECT id FROM identifiers WHERE scheme = 'url' AND value IN ({marks})"
          f" UNION SELECT r.id FROM renditions r, json_each(r.locations) l"
          f"  WHERE json_extract(l.value, '$.type') = 'url' AND json_extract(l.value, '$.url') IN ({marks})"
-         f") x WHERE {current}")
-    ids = [r[0] for r in kb.conn.execute(q, urls + urls)]
+         f"{by_ids}) x WHERE {current}")
+    ids = [r[0] for r in kb.conn.execute(q, urls + urls + [v for kv in named.items() for v in kv])]
     covered = [r[0] for r in kb.conn.execute(
         "SELECT DISTINCT i.id FROM identifiers i JOIN renditions r ON r.id = i.id AND r.name = 'pages' "
         f"JOIN (SELECT ? AS u) WHERE i.scheme = 'url' AND substr(u, 1, length(i.value)) = i.value "
@@ -575,6 +580,50 @@ def _op_lookup(s: Session, msg: dict) -> dict:
         kb.close()
 
 
+def web_url(data: dict) -> str | None:
+    """Where an item can be read on the web: its URL, its arXiv abstract page, its DOI, else a rendition's URL."""
+    ids = data.get("identifiers") or {}
+    if ids.get("url"):
+        return ids["url"]
+    if ids.get("arxiv"):
+        return f"https://arxiv.org/abs/{ids['arxiv']}"
+    if ids.get("doi"):
+        return f"https://doi.org/{ids['doi']}"
+    for r in data.get("renditions", []):
+        for loc in r.get("locations", []):
+            if loc.get("type") == "url" and loc.get("url"):
+                return loc["url"]
+    return None
+
+
+def _brief_item(kb, ident: str) -> dict:
+    d = kb.get(ident).data
+    return {"id": ident, "kind": d.get("kind"), "title": d.get("title"), "summary": d.get("summary"),
+            "url": web_url(d), "date": d.get("date"), "creators": d.get("creators", [])[:5],
+            "doctype": d.get("doctype"), "subject": d.get("subject", []), "status": d.get("status")}
+
+
+def _op_similar(s: Session, msg: dict) -> dict:
+    """Items like those the store holds for URL (or IDS): by meaning, else by words (kb.search.similar)."""
+    from .items import Store
+    from .search import similar
+    ctx = context_store(msg.get("context"))
+    kb = Store.open(ctx.location, readonly=True)
+    try:
+        ids = list(msg.get("ids") or [])
+        if not ids and msg.get("url"):
+            ids = [i["id"] for i in lookup(kb, msg["url"])["items"]]
+        if not ids:
+            raise KBError(f"{msg.get('url') or 'nothing'} is not in {kb.cfg.name}")
+        got = similar(kb, ids, int(msg.get("limit") or 20))
+        rows = [_brief_item(kb, r["id"]) | {"score": r["score"], "rendition": r.get("rendition"),
+                                             "page": r.get("page")} for r in got["rows"]]
+        return {"store": kb.cfg.name, "context": ctx.name, "of": [_brief_item(kb, i) for i in ids],
+                "method": got["method"], "model": got.get("model"), "note": got["note"], "results": rows}
+    finally:
+        kb.close()
+
+
 def _op_add(s: Session, msg: dict) -> dict:
     job = start_add(msg)
     s.watch(job)
@@ -588,7 +637,7 @@ def _op_jobs(s: Session, msg: dict) -> dict:
 
 
 OPS = {"hello": _op_hello, "contexts": _op_contexts, "info": _op_info, "lookup": _op_lookup, "add": _op_add,
-       "jobs": _op_jobs}
+       "jobs": _op_jobs, "similar": _op_similar}
 
 
 # -- links: to a kb that answers, here or along a route ------------------------------------------

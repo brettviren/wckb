@@ -10,15 +10,39 @@ SSH. Why it is built this way: [decision 0006](../decisions/0006-browser-connect
 
 | | |
 |---|---|
-| toolbar button | blue `+`: not in the store; green ✓: in it (hover for the item); pale ✓: within a web document in it; amber: being added; grey, struck through: kb not reachable (hover for why) |
-| clicking it | adds the page, as the add-on's settings say: just the page, or with `--spider`, `--mirror`, or both. A page in the store already is not added again |
-| right-click on a page (or the button) | *This page: add*, *... with the pages it links to (spider)*, *... with the files it loads (mirror)*, *... spider and mirror* |
+| toolbar button | blue `+`: not in the store; green ✓: in it (hover: *Show similar knowledge*, and the item); pale ✓: within a web document in it; amber: being added; grey, struck through: kb not reachable (hover for why) |
+| clicking it | on a page not in the store: adds it, as the add-on's settings say: just the page, or with `--spider`, `--mirror`, or both. On a page in the store: opens a tab of *similar knowledge* (below) |
+| right-click on a page (or the button) | *This page: add*, *... with the pages it links to (spider)*, *... with the files it loads (mirror)*, *... spider and mirror*, *Show similar knowledge* |
 | right-click on a link | the same, for the linked page |
 
 An add runs `kb add URL` (with `--via wckb-connector`) in the background,
 and a notification says when it is done, with the item's ID, or why it
 failed. Spidering a manual of a hundred pages takes minutes; you can browse
 on.
+
+A page is in the store when an item has its address, or names the same
+thing: an arXiv abstract page (`arxiv.org/abs/ID`) is found by the paper's
+arXiv ID, though kb keeps the PDF; a `doi.org` address by its DOI.
+
+## Similar knowledge
+
+On a page that is in the store, the button opens a tab listing the store's
+items most like it (as `kb item similar ID`), each with its title (a link to
+it on the web, when it has an address), type, date, creators, ID and
+summary, best first. They are found *by meaning*: the item's own vectors
+(of its title and summary, and of each chunk of its text) are the query,
+compared with those of every other item. This needs embeddings:
+
+```
+kb config set embed '{"url": "http://127.0.0.1:8080", "model": "nomic-embed-text-v1.5"}'   # an OpenAI-compatible service
+kb store embed                      # vectors of what is in the store; again after adding a lot
+```
+
+The page's own item is embedded when you ask, if it has not been. Without
+an embedding service (and no vectors of the store's texts), the list is
+*by words* (the item's title and summary searched as text), and the tab
+says so; it also says when only some of the store's texts have vectors.
+See [search](search.md).
 
 ## Settings (in the add-on)
 

@@ -29,7 +29,7 @@ const MODES = {
 
 const STATES = {
   none:    {icon: "icons/kb-none.svg",    title: s => `Not in ${s.store || "kb"}: click to ${MODES[s.click]}`},
-  added:   {icon: "icons/kb-added.svg",   title: s => `In ${s.store || "kb"}: ${names(s.items)}`},
+  added:   {icon: "icons/kb-added.svg",   title: s => `Show similar knowledge\nIn ${s.store || "kb"}: ${names(s.items)}`},
   covered: {icon: "icons/kb-covered.svg", title: s => `Within a web document in ${s.store || "kb"}: ${names(s.within)}; click to ${MODES[s.click]}`},
   adding:  {icon: "icons/kb-busy.svg",    title: s => `Adding to ${s.store || "kb"}…`},
   off:     {icon: "icons/kb-off.svg",     title: s => `kb: ${s.error}`},
@@ -223,7 +223,7 @@ browser.action.onClicked.addListener(async tab => {
     try {
       const r = await call("lookup", {context: p.context, urls: [tab.url]});
       const x = r.results[tab.url] || {};
-      if (x.state === "added") return notify("Already in kb", `${names(x.items)}\n${tab.url}`);
+      if (x.state === "added") return showSimilar(tab, tab.url);
       if (x.state === "adding") return notify("kb", `Still adding ${tab.url}`);
     } catch (e) {
       return notify("kb: not reachable", e.message);
@@ -267,6 +267,14 @@ browser.alarms.onAlarm.addListener(async alarm => {
 
 // -- the context menu -------------------------------------------------------------------------
 
+// -- similar knowledge: a page of the store's items like this one ------------------------------
+
+async function showSimilar(tab, url) {
+  const p = profileOf(await settings());
+  const page = browser.runtime.getURL("similar.html") + "?" + new URLSearchParams({context: p.context, url});
+  return browser.tabs.create({url: page, index: tab ? tab.index + 1 : undefined});
+}
+
 function menus() {
   browser.menus.removeAll();
   for (const [mode, what] of Object.entries(MODES)) {
@@ -276,11 +284,13 @@ function menus() {
   for (const [mode, what] of Object.entries(MODES)) {
     browser.menus.create({id: `link:${mode}`, contexts: ["link"], title: `The linked page: ${what}`});
   }
+  browser.menus.create({id: "similar", contexts: ["page", "action"], title: "Show similar knowledge"});
   browser.menus.create({id: "options", contexts: ["action"], title: "kb settings…"});
 }
 
 browser.menus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === "options") return browser.runtime.openOptionsPage();
+  if (info.menuItemId === "similar") return showSimilar(tab, info.pageUrl || (tab && tab.url));
   const [where, mode] = String(info.menuItemId).split(":");
   if (where === "link") return add(tab, info.linkUrl, mode, true);
   return add(tab, info.pageUrl || (tab && tab.url), mode);
@@ -292,7 +302,7 @@ browser.runtime.onStartup.addListener(menus);
 // -- the options page asks kb through here ------------------------------------------------
 
 browser.runtime.onMessage.addListener(msg => {
-  if (msg && msg.kb) return call(msg.kb.op, msg.kb.args || {});
+  if (msg && msg.kb) return call(msg.kb.op, msg.kb.args || {}, msg.kb.op === "similar" ? 180000 : 30000);
   if (msg && msg.refresh) {
     return browser.tabs.query({active: true}).then(tabs => Promise.all(tabs.map(refresh)));
   }

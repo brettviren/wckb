@@ -619,6 +619,8 @@ Commands:
              name.
   links      REF's place in the graph: what it links to and what links to it (corrections, evidence,
              derivation, related, typed links), each named from REF's side.
+  similar    Items like REFS, by meaning: their own vectors are the query (what they have not got is
+             embedded first, if an embedding service is set up).
   edit       Edit an item in $EDITOR (its JSON, or --content), validated and applied within policy.
   supersede  Correct an item: a new one that supersedes REF (fields inherited unless given).
   retract    Withdraw REF without replacement (writes a retraction observation).
@@ -690,6 +692,22 @@ Usage: kb item links [OPTIONS] REF
 
 Options:
   --depth INTEGER  Follow links this many steps.  [default: 1]
+  --json
+  -h, --help       Show this message and exit.
+```
+
+## kb item similar
+
+```
+Usage: kb item similar [OPTIONS] REFS...
+
+  Items like REFS, by meaning: their own vectors are the query (what they have not got is embedded
+  first, if an embedding service is set up). Without embeddings, by the words of their titles and
+  summaries; kb says which.
+
+Options:
+  --limit INTEGER  [default: 10]
+  --old            Include superseded and retracted items.
   --json
   -h, --help       Show this message and exit.
 ```

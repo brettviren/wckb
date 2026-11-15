@@ -356,3 +356,77 @@ def test_add_defaults_never_override_what_the_page_says(root, web):
     r = CliRunner().invoke(main, args + ["--title", "Mine", f"{web}/note.html"])
     item = json.loads(r.stdout)
     assert item["creators"] == ["the site"] and item["title"] == "Mine"
+
+
+# -- what the store holds for a page, and what is like it --------------------------------------------
+
+def test_an_arxiv_abstract_page_is_found_by_its_paper(kb):
+    """kb add of an arXiv abstract page keeps the PDF and the arXiv ID, not the page's own URL."""
+    from kb.metadata import url_identifiers
+    assert url_identifiers("https://arxiv.org/abs/2601.01234v2") == {"arxiv": "2601.01234"}
+    assert url_identifiers("https://doi.org/10.1103/PhysRevD.1.2") == {"doi": "10.1103/PhysRevD.1.2"}
+    rec = authoring.add(kb, "document", ["https://arxiv.org/pdf/2601.01234v2"],
+                        {"title": "P", "summary": "A paper.", "creators": ["A. Person"], "doctype": "preprint",
+                         "date": "2026-01-02", "identifiers": {"arxiv": "2601.01234"}}, fetch=False, guess=False)
+    for url in ("https://arxiv.org/abs/2601.01234", "https://arxiv.org/abs/2601.01234v1",
+                "https://arxiv.org/pdf/2601.01234"):
+        assert connector.lookup(kb, url)["items"][0]["id"] == rec.id, url
+    assert connector.lookup(kb, "https://arxiv.org/abs/2601.99999")["state"] == "none"
+
+
+class BagOfWords:
+    """Vectors from word counts: deterministic, meaning-ish, no model."""
+    identity = "bag"
+    vocab = ["noise", "gain", "drift", "photon", "tpc", "coherent", "detector", "wire"]
+
+    def __call__(self, texts):
+        return [[t.lower().count(w) + 0.01 for w in self.vocab] for t in texts]
+
+
+def _note(kb, title, summary, url):
+    return authoring.add(kb, "document", [url], {"title": title, "summary": summary, "creators": ["A"],
+                                                 "doctype": "note", "date": "2026-01-01"}, fetch=False, guess=False)
+
+
+def test_similar_by_meaning_then_by_words(kb):
+    from kb import embed, search
+    a = _note(kb, "Coherent noise in the TPC", "Coherent noise on the TPC wires.", "https://h.org/a")
+    b = _note(kb, "TPC wire noise again", "More coherent noise on TPC wires.", "https://h.org/b")
+    c = _note(kb, "Photon detector gain drift", "The photon detector gain drifts.", "https://h.org/c")
+    e = BagOfWords()
+    embed.embed(kb, e)
+    d = _note(kb, "Noise seen on wires", "Coherent TPC noise seen on wires.", "https://h.org/d")   # no vectors yet
+    got = search.similar(kb, [d.id], embedder=e)
+    assert got["method"] == "meaning" and got["model"] == "bag"
+    ids = [r["id"] for r in got["rows"]]
+    assert d.id not in ids and ids.index(a.id) < ids.index(c.id) and ids.index(b.id) < ids.index(c.id)
+    assert embed.similar(kb, [d.id], embedder=e)["embedded"] == 0          # its texts were embedded the first time
+    # no service configured: the cached vectors of this store's texts are used as they are
+    assert search.similar(kb, [a.id])["method"] == "meaning"
+
+
+def test_similar_without_embeddings_is_by_words(kb):
+    from kb import search
+    a = _note(kb, "Coherent noise in the TPC", "Coherent noise on the TPC wires.", "https://h.org/a")
+    b = _note(kb, "TPC wire noise again", "More coherent noise on TPC wires.", "https://h.org/b")
+    got = search.similar(kb, [a.id])
+    assert got["method"] == "words" and "kb store embed" in got["note"]
+    assert [r["id"] for r in got["rows"]] == [b.id]
+
+
+def test_similar_from_the_browser(named, kb):
+    a = _note(kb, "Coherent noise in the TPC", "Coherent noise on the TPC wires.", "https://arxiv.org/pdf/2601.01234")
+    authoring.add(kb, "document", ["https://h.org/b"], {"title": "TPC wire noise", "summary": "Coherent noise on TPC wires.",
+                  "creators": ["B"], "doctype": "note", "date": "2026-01-01", "identifiers": {"doi": "10.1234/x"}},
+                  fetch=False, guess=False)
+    c = Client(Route("local"), {})
+    try:
+        r = c.call("similar", context=named, url="https://arxiv.org/pdf/2601.01234")
+        assert r["of"][0]["id"] == a.id and r["method"] == "words"
+        assert r["results"][0]["url"] == "https://doi.org/10.1234/x" and r["results"][0]["creators"] == ["B"]
+        with pytest.raises(KBError, match="not in"):
+            c.call("similar", context=named, url="https://h.org/none")
+    finally:
+        c.close()
+    out = CliRunner().invoke(main, ["-C", str(kb.root), "item", "similar", a.id])
+    assert out.exit_code == 0 and "TPC wire noise" in out.stdout and "by words" in out.stderr

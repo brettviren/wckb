@@ -112,6 +112,18 @@ Nearest vectors are found with sqlite-vec (a dependency of kb) when SQLite
 can load it, else by comparing every vector in Python
 (`embed.sqlite_vec = false` turns sqlite-vec off).
 
+**Items like an item.** `kb item similar ID` lists the items nearest in
+meaning to ID: its own vectors (head and text chunks, averaged) are the
+query, so nothing is sent to the embedding service when it has them; what it
+has not got is embedded first. With no service configured, the vectors
+already in the cache are used. With none at all, it falls back on the words
+of the item's title and summary, and says so. The browser's *Show similar
+knowledge* is this ([browser](browser.md)).
+
+```
+kb item similar doc-3vq8r2m1kd --limit 5
+```
+
 ## Discovering kinds, fields and values
 
 ```
