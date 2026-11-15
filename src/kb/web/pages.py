@@ -30,7 +30,7 @@ def home():
     kb = store()
     return render_template("home.html", kinds=query.kinds(kb), recent=query.ls(kb, limit=15),
                            subjects=query.subject_children(kb),
-                           jobs=[j.state() for j in all_jobs(kb.root)][-5:][::-1])
+                           jobs=[j.state() for j in all_jobs(kb.root) if j.kind == "add"][-5:][::-1])
 
 
 @bp.route("/search")

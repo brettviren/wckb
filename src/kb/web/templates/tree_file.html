@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_tree.html" import get_button with context %}
 {% block title %}{{ f.name }}{% endblock %}
 {% block main %}
 <p class="crumbs path"><a href="{{ url_for('sources.tree', ident=rec.id) }}">{{ rec.data.title or rec.id }}</a>
@@ -29,7 +30,7 @@
   {% if f.annexed %}
   <h2>Where its content is</h2>
   <ul class="assoc">{% for w in f.whereis %}<li>{{ w.description }}{% if w.here %} <span class="badge done">here</span>{% endif %}{% for u in w.urls %}<div class="meta">{{ u }}</div>{% endfor %}</li>{% else %}<li class="note">git-annex knows of no copy.</li>{% endfor %}</ul>
-  {% if not f.present %}<p class="note">To get it: <code>datalad get {{ f.rel }}</code></p>{% endif %}
+  {% if not f.present %}<p class="note">{{ get_button(rec, f.rel, "open", "Get it") }} (<code>datalad get {{ f.rel }}</code>), then open it.</p>{% endif %}
   {% endif %}
 </aside>
 </div>

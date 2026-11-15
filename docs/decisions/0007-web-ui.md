@@ -73,7 +73,14 @@ should be easy to extend.
    `prefers-color-scheme` unless the reader picks one (a cookie, the
    header's switch), or `kb web --theme` sets the default.
 
-9. **Show similar knowledge** is kb web's `/similar?url=`; the add-on opens
+9. **Getting content** (added 2026-11-15). A dataset's file whose content
+   is not here can be got from kb web: a POST (CSRF-checked, never a plain
+   link) starts `datalad get` as a job (`kb.jobs`, like adds; DataLad's CLI
+   by `datalad.cli.main`, as `python -m datalad` is not it), and a page
+   waits for it (it refreshes itself) and then opens the file. The store is
+   not written; the dataset's clone is.
+
+10. **Show similar knowledge** is kb web's `/similar?url=`; the add-on opens
    it in the viewer, or at kb web's address if one is set in its settings.
 
 ## Not done

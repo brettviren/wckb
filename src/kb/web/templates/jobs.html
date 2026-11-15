@@ -2,15 +2,20 @@
 {% block title %}Jobs{% endblock %}
 {% block head %}{% if running %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block main %}
-<h1>Adds</h1>
-<p class="note">What was added to {{ store_name }} from the web and the browser, newest first{% if running %}; this page refreshes while some are running{% endif %}.</p>
+<h1>Jobs</h1>
+<p class="note">What was added to {{ store_name }} from the web and the browser, and the content got for its datasets, newest first{% if running %}; this page refreshes while some are running{% endif %}.</p>
 <table class="jobs">
-  <thead><tr><th>state</th><th>address</th><th>how</th><th>result</th></tr></thead>
+  <thead><tr><th>state</th><th>what</th><th>how</th><th>result</th></tr></thead>
   <tbody>
   {% for j in rows %}
     <tr><td><span class="badge {{ j.state }}">{{ j.state }}</span></td>
+      {% if j.kind == "get" %}
+      <td><a href="{{ url_for('sources.tree', ident=j.source, sub=j.path) }}">{{ j.path }}</a> <span class="meta">in {{ j.source }}</span></td><td>datalad get</td>
+      <td>{% if j.state == "done" %}<a href="{{ url_for('sources.getting', ident=j.source, sub=j.path) }}">open</a>{% elif j.error %}<span class="error-text">{{ j.error }}</span>{% endif %}</td></tr>
+      {% else %}
       <td><a href="{{ j.url }}">{{ j.url }}</a></td><td>{{ j.mode }}</td>
       <td>{% if j.item %}<a href="{{ url_for('pages.item', ident=j.item) }}">{{ j.title or j.item }}</a>{% elif j.error %}<span class="error-text">{{ j.error }}</span>{% endif %}</td></tr>
+      {% endif %}
   {% else %}
     <tr><td colspan="4">Nothing added yet: <a href="{{ url_for('pages.add') }}">add a page</a>.</td></tr>
   {% endfor %}

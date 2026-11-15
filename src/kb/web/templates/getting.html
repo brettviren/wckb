@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_tree.html" import get_button with context %}
+{% block head %}{% if running %}<meta http-equiv="refresh" content="{{ wait }}">{% endif %}{% endblock %}
+{% block title %}{{ name }}{% endblock %}
+{% block main %}
+<p class="crumbs path"><a href="{{ url_for('sources.tree', ident=rec.id) }}">{{ rec.data.title or rec.id }}</a>
+  / <a href="{{ url_for('sources.tree', ident=rec.id, sub=rel.rpartition('/')[0]) }}">{{ rel.rpartition('/')[0] or "." }}</a></p>
+<h1>{{ name }}</h1>
+{% if running %}
+  <p class="lead"><span class="badge running">getting…</span> <code>datalad get {{ rel }}</code> is running; this page opens the file when its content has come.</p>
+{% else %}
+  <p class="error">{{ rel }}: its content is not here{% if annexed %} (it is annexed: <code>datalad get {{ rel }}</code> in {{ root }} gets it){% endif %}.</p>
+  {% if job and job.state == "failed" %}<p class="error">The last datalad get failed: {{ job.error }}</p>{% endif %}
+  {% if annexed %}<p>{{ get_button(rec, rel, "open", "Get it and open it") }}</p>{% endif %}
+{% endif %}
+<p class="note"><a href="{{ url_for('sources.tree', ident=rec.id, sub=rel) }}">About this file</a> · <a href="{{ url_for('pages.jobs') }}">Jobs</a></p>
+{% endblock %}

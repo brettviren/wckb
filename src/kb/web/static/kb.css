@@ -120,3 +120,6 @@ table.tree tr.absent td:first-child a { color: var(--muted); font-style: italic;
 table.tree .info { margin-left: 4px; color: var(--muted); }
 .path { font-size: 14px; }
 pre.cmd { max-height: none; }
+form.inline { display: inline; }
+button.link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; }
+button.link:hover { text-decoration: underline; }

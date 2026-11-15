@@ -7,11 +7,13 @@ machine, for people to browse (kb web), with what kb and DataLad know of them.
   last changes, the items using it.
 - :func:`dataset`: a dataset's or repository's identity and state: its DataLad ID, branch and commit,
   remotes, subdatasets, tags, recent history.
+- :func:`start_get`: ``datalad get`` of an annexed file whose content is not here, as a job
+  (kb.jobs), so a person can ask for it from kb web and open it when it has come.
 - :func:`localize`: a mirrored web page or style sheet with its links to its own site made to point into
   the tree, so it loads its styles and scripts where it is served (``wget -k`` does this to files; kb does
   it when serving, and the files stay as they were received).
 
-Nothing here writes, and nothing fetches: content not here is shown as such.
+Nothing here writes the store; only start_get fetches content, into the dataset's clone.
 """
 
 import json
@@ -81,6 +83,7 @@ class Entry:
     key: str | None = None
     items: list[str] = field(default_factory=list)
     used: int = 0                   # a directory: files in it that items use
+    getting: dict | None = None     # the latest datalad get of it (kb.jobs state), if any
 
 
 def _annex_key(p: Path) -> str | None:
@@ -106,6 +109,7 @@ def listing(kb: Store, rec: Item, rel: str = "", hidden: bool = False) -> dict:
     if not d.is_dir():
         raise KBError(f"{rel}: not a directory of {rec.id}")
     uses = used_by(kb, rec.id)
+    gets = latest_gets(kb, rec)
     rel = rel.strip("/")
     entries = []
     for e in sorted(os.scandir(d), key=lambda e: (not e.is_dir(follow_symlinks=False), e.name.lower())):
@@ -121,12 +125,14 @@ def listing(kb: Store, rec: Item, rel: str = "", hidden: bool = False) -> dict:
         size = p.stat().st_size if present else None
         if key:
             size = size if present else _key_size(key)
-        entries.append(Entry(e.name, r, False, size, bool(key), present, key, uses.get(r, [])))
+        entries.append(Entry(e.name, r, False, size, bool(key), present, key, uses.get(r, []),
+                             getting=gets.get(r) if key and not present else None))
     parts = PurePosixPath(rel).parts
     crumbs = [(parts[i], "/".join(parts[:i + 1])) for i in range(len(parts))]
     site = site_of(rel)
     return {"root": str(root), "rel": rel, "crumbs": crumbs, "entries": entries,
             "annexed": sum(1 for e in entries if e.annexed), "absent": sum(1 for e in entries if e.annexed and not e.present),
+            "getting": any(e.getting and e.getting["state"] == "running" for e in entries),
             "site": site[1] if site else None, "index": (d / "index.html").is_file()}
 
 
@@ -207,6 +213,55 @@ def dataset(kb: Store, rec: Item) -> dict:
                   .splitlines() if line.count("\t") >= 3]
     out["annex"] = (root / ".git" / "annex").is_dir()
     return out
+
+
+# -- datalad get: content that is not here, fetched as a job ---------------------------------------
+
+def latest_gets(kb: Store, rec: Item) -> dict[str, dict]:
+    """The latest datalad get job of each path of the source REC, by path (kb.jobs states)."""
+    from .jobs import all_jobs
+    out = {}
+    for j in all_jobs(kb.root):
+        if j.kind == "get" and j.source == rec.id and j.path:
+            out[j.path] = j.state()                  # oldest first: the last one stays
+    return out
+
+
+#: DataLad's command line, run by this Python (``python -m datalad`` is not it: that is a deprecated shim).
+_DATALAD = "import sys; from datalad.cli.main import main; sys.argv[0] = 'datalad'; main()"
+
+
+def get_argv(root: Path, rel: str) -> list[str]:
+    import sys
+    return [sys.executable, "-c", _DATALAD, "get", "-d", str(root), "--", str(root / rel)]   # paths are by cwd
+
+
+def start_get(kb: Store, rec: Item, rel: str):
+    """Start ``datalad get`` of the annexed file REL of the dataset REC (a kb.jobs.Job), unless one is
+    running for it already (that one is returned).  Refused for a file whose content is here, one not
+    annexed, and a source that is not a DataLad dataset."""
+    from . import datasets
+    from .jobs import running, spawn
+    if not is_dataset(rec):
+        raise KBError(f"{rec.id} is a {rec.data.get('source_type')} source, not a DataLad dataset: nothing to get")
+    why = datasets.available()
+    if why:
+        raise KBError(why)
+    root = source_root(kb, rec)
+    if root is None:
+        raise KBError(f"the dataset {rec.id} is not on this machine (kb source clone {rec.id})")
+    rel = rel.strip("/")
+    p = within(root, rel)
+    if not _annex_key(p):
+        raise KBError(f"{rel}: not an annexed file of {rec.id}" if p.exists() or p.is_symlink()
+                      else f"{rel}: no such file in {rec.id}")
+    if p.exists():
+        raise KBError(f"{rel}: its content is here already")
+    busy = running(kb.root, "get", source=rec.id, path=rel)
+    if busy:
+        return busy[-1]
+    return spawn(get_argv(root, rel), "get", context=kb.cfg.name, mode="get", store=str(kb.root),
+                 source=rec.id, path=rel)
 
 
 # -- mirrors: links to their own site made to point into the tree ------------------------------------

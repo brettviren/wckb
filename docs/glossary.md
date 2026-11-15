@@ -799,7 +799,7 @@ to be right; please fix the other place.
   the *route*. Each request names its store context and source; the add-on
   keeps them as *add-on profiles* (a name, a context, a source; one is used
   today). An add runs as a *job*: `kb add` in a detached process, its
-  output under `~/.cache/wckb/browser/jobs/`. A URL looked up is *added*
+  output under `~/.cache/wckb/browser/jobs/` (see *job*). A URL looked up is *added*
   (an item has it, or an identifier it names: an arXiv paper, a DOI),
   *covered* (within a web document's scope) or not in the store. On an
   added page the button shows *similar knowledge* (`kb item similar`).
@@ -830,6 +830,13 @@ to be right; please fix the other place.
   build, source of; for a person, what they recorded, created, asserted),
   each labelled from the item's side. kb web shows them on every item's
   page. *Code:* `graph.associations`.
+
+**job**
+: Work that outlasts what started it: `kb add` of a web page (from the
+  browser add-on or kb web) or `datalad get` of a dataset's file (from kb
+  web), each a detached process whose output and exit status are kept in
+  files under `~/.cache/wckb/browser/jobs/`; its state is running, done or
+  failed (with why). *Code:* `kb.jobs`.
 
 **source tree** (kb web)
 : The files of a source item on this machine, browsed as a tree

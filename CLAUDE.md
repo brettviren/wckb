@@ -61,7 +61,8 @@ in scope.
   add-on, in `data/browser/firefox/`: pack, native host manifest, Firefox profiles, install) and
   `web` (`kb web`: the Flask web UI, a package: app and security, pages, files, source trees,
   capability URLs, the add-on's bridge, the server; templates and static files in it), `trees` (a
-  source's files on this machine: listings, DataLad facts, mirrors' links made local). `config` also says which store a command uses (store contexts).
+  source's files on this machine: listings, DataLad facts, `datalad get` as a job, mirrors' links made
+  local), `jobs` (detached processes: kb add from the browser and kb web, datalad get). `config` also says which store a command uses (store contexts).
 - Schemas: hand-written JSON Schema in `src/kb/schemas/v<N>/`. After
   changing them, run `uv run kb item schema --markdown > docs/reference/schema.md`
   (a test checks this). Additive changes bump `schema.REVISION`. Breaking

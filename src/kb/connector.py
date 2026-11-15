@@ -67,12 +67,7 @@ VIA = "wckb-connector"
 ROUTE_KINDS = ("local", "ssh", "unix", "tcp")
 #: The add actions the add-on offers.
 MODES = ("plain", "spider", "mirror", "spider+mirror")
-#: Environment variables the host and its jobs drop: the request names the store, not the shell.
-DROPPED_ENV = ("KB_ROOT", "KB_CONTEXT", "KB_COAUTHOR")
-#: A job without a result after this long is taken as lost.
-JOB_LIMIT = 24 * 3600
-#: Jobs kept (their files) this long.
-JOB_KEEP = 7 * 24 * 3600
+from .jobs import DROPPED_ENV  # noqa: E402  (the environment the host and its jobs drop)
 #: Firefox takes at most 1 MB per message from a native host.
 MAX_NATIVE = 1024 * 1024
 
@@ -307,100 +302,13 @@ def lookup(kb, url: str) -> dict:
     return {"state": state, "items": [brief(i) for i in ids], "within": [brief(i) for i in covered]}
 
 
-# -- jobs --------------------------------------------------------------------------
+# -- jobs (kb.jobs) -----------------------------------------------------------------
 
-def jobs_dir() -> Path:
-    from .config import cache_home
-    return cache_home() / "browser" / "jobs"
+from .jobs import JOB_KEEP, JOB_LIMIT, Job, all_jobs, jobs_dir, spawn  # noqa: E402,F401
 
 
 def _env() -> dict:
     return {k: v for k, v in os.environ.items() if k not in DROPPED_ENV}
-
-
-@dataclass
-class Job:
-    """A kb add run for the add-on, in a process of its own; its files are under jobs_dir()."""
-    id: str
-    url: str
-    context: str
-    mode: str
-    argv: list[str]
-    started: float
-    pid: int | None = None
-    target: str | None = None
-    store: str | None = None        # the store's directory
-
-    @property
-    def base(self) -> Path:
-        return jobs_dir() / self.id
-
-    def save(self) -> None:
-        data = {k: v for k, v in self.__dict__.items() if not k.startswith("_")}
-        self.base.with_suffix(".json").write_text(json.dumps(data, indent=1) + "\n")
-
-    @classmethod
-    def load(cls, path: Path) -> "Job | None":
-        try:
-            return cls(**json.loads(path.read_text()))
-        except (OSError, ValueError, TypeError):
-            return None
-
-    def _alive(self) -> bool:
-        if not self.pid:
-            return False
-        try:
-            os.kill(self.pid, 0)
-        except ProcessLookupError:
-            return False
-        except PermissionError:
-            return True
-        return True
-
-    def state(self) -> dict:
-        """The job as the add-on sees it: state running, done or failed, with the item or the error."""
-        out = {"id": self.id, "url": self.url, "context": self.context, "mode": self.mode,
-               "started": self.started, "target": self.target, "store": self.store}
-        rc = self.base.with_suffix(".rc")
-        if not rc.exists():
-            if self._alive() and time.time() - self.started < JOB_LIMIT:
-                return out | {"state": "running"}
-            return out | {"state": "failed", "error": "the add stopped without a result"}
-        code = rc.read_text().strip()
-        if code == "0":
-            try:
-                item = json.loads(self.base.with_suffix(".out").read_text())
-                return out | {"state": "done", "item": item.get("id"), "title": item.get("title")}
-            except (OSError, ValueError):
-                return out | {"state": "done"}
-        err = self.base.with_suffix(".err")
-        lines = [x.strip() for x in (err.read_text(errors="replace").splitlines() if err.exists() else [])]
-        lines = [x for x in lines if x and not x.startswith("Usage:")]
-        why = lines[-1] if lines else f"kb add ended with status {code}"
-        return out | {"state": "failed", "error": why.removeprefix("Error: ")}
-
-
-def all_jobs(store: Path | str | None = None) -> list[Job]:
-    """The jobs kept, oldest first; with STORE, those adding to the store in that directory."""
-    d = jobs_dir()
-    jobs = [j for j in (Job.load(p) for p in d.glob("*.json")) if j] if d.is_dir() else []
-    if store is not None:
-        jobs = [j for j in jobs if j.store == str(store)]
-    return sorted(jobs, key=lambda j: j.started)
-
-
-def _prune() -> None:
-    d = jobs_dir()
-    for p in d.iterdir() if d.is_dir() else ():
-        try:
-            if time.time() - p.stat().st_mtime > JOB_KEEP:
-                p.unlink()
-        except OSError:
-            pass
-
-
-#: Runs the command, keeping its output and then its exit status (the status last: it marks the end).
-_RUNNER = 'out=$1 err=$2 rc=$3; shift 3; "$@" >"$out" 2>"$err"; echo $? >"$rc.tmp"; mv "$rc.tmp" "$rc"'
 
 
 def add_argv(store: Path, url: str, mode: str, target: str | None, doctype: str, creators: list[str],
@@ -453,20 +361,8 @@ def start_add(msg: dict, ctx=None) -> Job:
     creators = creators or [urlsplit(url).hostname or "unknown"]      # the site, when the page names no author
     doctype = msg.get("doctype") or DOCTYPES["plain" if mode == "plain" else "whole"]
     argv = add_argv(ctx.location, url, mode, target, doctype, creators, int(msg.get("max_pages") or 200))
-    d = jobs_dir()
-    d.mkdir(parents=True, exist_ok=True)
-    _prune()
-    job = Job(time.strftime("%Y%m%d-%H%M%S-") + pysecrets.token_hex(3), url, ctx.name, mode, argv, time.time(),
-              target=target, store=str(ctx.location))
-    b = job.base
-    proc = subprocess.Popen(["/bin/sh", "-c", _RUNNER, "kb-job", str(b.with_suffix(".out")),
-                             str(b.with_suffix(".err")), str(b.with_suffix(".rc")), *argv],
-                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                            cwd="/", env=_env(), start_new_session=True)
-    job.pid = proc.pid
-    job.save()
+    job = spawn(argv, "add", url=url, context=ctx.name, mode=mode, target=target, store=str(ctx.location))
     log.info("adding %s to %s (%s): job %s", url, ctx.name, mode, job.id)
-    job._proc = proc        # reaped by the session that started it
     return job
 
 

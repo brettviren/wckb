@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% from "_tree.html" import listing %}
+{% from "_tree.html" import listing with context %}
+{% block head %}{% if t.getting %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block title %}{{ t.rel or rec.data.title }}{% endblock %}
 {% block main %}
 <p class="crumbs"><a href="{{ url_for('pages.item', ident=rec.id) }}">source {{ rec.data.source_type }}</a> · <code>{{ rec.id }}</code></p>

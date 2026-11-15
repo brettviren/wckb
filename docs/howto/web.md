@@ -41,6 +41,7 @@ background, as the browser add-on does; *Jobs* shows how it went.
 | An item (`/item/ID`) | title, summary, facts, its text (a note's, a topic's: item IDs in it are links), its content files, *Similar knowledge*, its JSON, and its *associations* (below) |
 | A source (`/item/SRC`) | also its files as a tree, and what its repository says: for a DataLad dataset its ID, branch, version, siblings, subdatasets, tags and history, and how to clone it and get content |
 | A source's files (`/item/SRC/tree/PATH`) | a directory: each file's size, whether it is annexed and its content here (DataLad), the items that use it; a file: its annex key, where its content is (`git annex whereis`), its changes, the items that use it |
+| Getting content (`get`) | a file of a DataLad dataset whose content is not here has a *get* button: in a listing it runs `datalad get` and the listing shows it coming; opening the file (or *Get it and open it*) runs it and opens the file when it has come |
 | A file (`/item/ID/files/NAME/FILE`) | a rendition's content (`?download=1` to save it). A web page finds what it loads beside it; content kept only on the web is a redirect there |
 | Similar (`/item/ID/similar`, `/similar?url=...`) | items like it: by meaning, else by words ([search](search.md)) |
 | Artifacts, Add, Jobs | technotes and demos; add a web page (spider, mirror, a source); the adds and how they went |
@@ -78,6 +79,17 @@ the browser does not give them kb web's token. Their links are therefore
 *capability URLs*, `/cap/SIG/item/SRC/raw/...`: the signature grants
 reading that one tree, and nothing else. Like the token, they last as long
 as kb web's token (a new one each run, unless `--token` gives it).
+
+## Getting content of DataLad datasets
+
+A file of a DataLad dataset whose content is not on this machine is listed
+as *not here*, with a **get** button: it runs `datalad get` on that file in
+the background, and the listing refreshes itself until the content has come
+(*here*). Following the file's link instead shows that its content is not
+here, with **Get it and open it**: the page then waits for the get and opens
+the file when it has come. A get that failed says why, and can be tried
+again. Gets are jobs, like adds: *Jobs* lists them. They write only to the
+dataset's clone, never to the store.
 
 ## Light and dark
 
@@ -123,7 +135,9 @@ are. For mirrored sites with their styles, use `kb web` itself.
 - What is served from the store (pages added from the web, HTML artifacts)
   runs sandboxed: it cannot act as kb web. It reaches only its own tree of
   files, by capability URLs, and only to read.
-- kb web never writes the store itself.
+- kb web never writes the store itself. It writes only through jobs: `kb add`,
+  and `datalad get` into a dataset's clone; each is started by a form
+  (with its CSRF check), never by following a link.
 
 ## Extending it
 

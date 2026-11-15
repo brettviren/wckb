@@ -1,3 +1,7 @@
+{# A form that starts datalad get of the file REL (kb.trees.start_get); THEN: list (back here) or open. #}
+{% macro get_button(rec, rel, then="open", label="get") -%}
+<form class="inline" action="{{ url_for('sources.get', ident=rec.id) }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="path" value="{{ rel }}"><input type="hidden" name="then" value="{{ then }}"><button class="link" title="datalad get {{ rel }}">{{ label }}</button></form>
+{%- endmacro %}
 {# A directory of a source (kb.trees.listing) as a table. #}
 {% macro listing(rec, t, dataset) %}
 <p class="crumbs path">
@@ -21,7 +25,7 @@
         <td><a href="{{ raw_url(ident=rec.id, sub=e.rel) }}">{{ e.name }}</a>
           <a class="info" href="{{ url_for('sources.tree', ident=rec.id, sub=e.rel) }}" title="about this file">ⓘ</a></td>
         <td class="num">{{ e.size|size if e.size is not none else "" }}</td>
-        {% if dataset %}<td class="meta">{% if e.annexed %}{{ "here" if e.present else "not here" }}{% else %}git{% endif %}</td>{% endif %}
+        {% if dataset %}<td class="meta">{% if not e.annexed %}git{% elif e.present %}here{% elif e.getting and e.getting.state == "running" %}<span class="badge running">getting…</span>{% else %}not here · {{ get_button(rec, e.rel, "list") }}{% if e.getting and e.getting.state == "failed" %} <span class="error-text" title="{{ e.getting.error }}">failed</span>{% endif %}{% endif %}</td>{% endif %}
         <td>{% for i in e["items"][:3] %}<a href="{{ url_for('pages.item', ident=i) }}"><code>{{ i }}</code></a> {% endfor %}{% if e["items"]|length > 3 %}<span class="meta">+{{ e["items"]|length - 3 }}</span>{% endif %}</td>
       {% endif %}
     </tr>

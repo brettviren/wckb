@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_assoc.html" import associations %}
-{% from "_tree.html" import listing, facts as source_facts %}
+{% from "_tree.html" import listing, facts as source_facts with context %}
+{% block head %}{% if tree and tree.getting %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block title %}{{ v.title or v.id }}{% endblock %}
 {% block main %}
 {% set file_of = {} %}{% for f in files %}{% set _ = file_of.update({f.name: f.file}) %}{% endfor %}

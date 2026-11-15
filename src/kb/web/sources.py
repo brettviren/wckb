@@ -2,6 +2,9 @@
 
 - ``/item/SRC/tree/PATH``: a directory as a list (DataLad: annexed or not, content here or not; the items
   that use each file), or a file's page (its history, where its content is, the items using it);
+- ``/item/SRC/get`` (POST: path, then): ``datalad get`` of a file whose content is not here, as a job; then
+  back to the directory (then=list) or to ``/item/SRC/getting/PATH`` (then=open), which waits for it and
+  opens the file when it has come;
 - ``/item/SRC/raw/PATH``: the file itself (a directory: its index.html), sandboxed like every file kb web
   serves.  The whole tree is served under one prefix, so a page finds what it loads by relative links;
   in a tree laid out as the web is (HOST/PATH, a mirror), links to the site's own root are pointed into the
@@ -75,7 +78,7 @@ def raw(ident, sub):
         else:
             return redirect(url_for("sources.tree", ident=ident, sub=sub))
     if not p.exists():
-        abort(404, f"{sub}: its content is not here" + (f" (datalad get {sub} in {root})" if p.is_symlink() else ""))
+        return _waiting(kb, rec, sub, root)
     site = trees.site_of(sub)
     from ..content import media_type
     mtype = media_type(p.name)
@@ -89,3 +92,58 @@ def raw(ident, sub):
         resp.headers["X-Content-Type-Options"] = "nosniff"
         return resp
     return _send(p, mtype, p.name)
+
+
+# -- datalad get -----------------------------------------------------------------------------------
+
+#: Seconds between looks while a get runs.
+WAIT = 2
+
+
+@bp.route("/item/<ident>/get", methods=["POST"])
+def get(ident):
+    """Start datalad get of the file PATH (form), then back to its directory, or wait to open it."""
+    from .. import trees
+    kb, rec = _source(ident)
+    rel = request.form.get("path", "").strip("/")
+    then = request.form.get("then", "open")
+    root = trees.source_root(kb, rec)
+    here = root is not None and rel and (root / rel).exists()
+    if not here:
+        try:
+            trees.start_get(kb, rec, rel)
+        except KBError as exc:
+            abort(400, str(exc))
+    if then == "list":
+        return redirect(url_for("sources.tree", ident=ident, sub=rel.rpartition("/")[0]))
+    return redirect(url_for("sources.getting", ident=ident, sub=rel))
+
+
+@bp.route("/item/<ident>/getting/<path:sub>")
+def getting(ident, sub):
+    """The file SUB once its content is here; until then, how its get goes."""
+    from .. import trees
+    kb, rec = _source(ident)
+    root = trees.source_root(kb, rec)
+    if root is None:
+        abort(404, f"the source {ident} is not on this machine")
+    try:
+        p = trees.within(root, sub)
+    except KBError as exc:
+        abort(404, str(exc))
+    if p.exists():
+        return redirect(cap_url(url_for("sources.raw", ident=ident, sub=sub)))
+    return _waiting(kb, rec, sub, root)
+
+
+def _waiting(kb, rec, rel: str, root):
+    """The page of a file whose content is not here: why, the get running (it looks again until the file can
+    be opened), or how the last one failed; with a button to get it."""
+    from .. import trees
+    rel = rel.strip("/")
+    p = root / rel
+    annexed = trees.is_dataset(rec) and p.is_symlink() and trees._annex_key(p) is not None
+    job = trees.latest_gets(kb, rec).get(rel) if annexed else None
+    running = bool(job and job["state"] == "running")
+    return render_template("getting.html", rec=rec, rel=rel, name=p.name, root=root, annexed=annexed, job=job,
+                           running=running, wait=WAIT), 202 if running else 404

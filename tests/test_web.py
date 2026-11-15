@@ -302,3 +302,86 @@ def test_the_viewer_keeps_its_theme(named):  # noqa: F811
         assert b'data-theme="dark"' in base64.b64decode(r["body"])
     finally:
         c.close()
+
+
+@pytest.fixture
+def clone_source(kb, tmp_path):
+    """A dataset's clone without the content of its annexed file, described as a source."""
+    import datalad.api as dl
+
+    from kb import sources
+    origin = tmp_path / "origin"
+    dl.create(str(origin), result_renderer="disabled")
+    (origin / "runs").mkdir()
+    (origin / "runs" / "r1.dat").write_bytes(b"run one " * 300)
+    dl.save(dataset=str(origin), message="r1", result_renderer="disabled")
+    clone = tmp_path / "clone"
+    dl.clone(source=str(origin), path=str(clone), result_renderer="disabled")
+    assert not (clone / "runs" / "r1.dat").exists()            # annexed, content not here
+    return sources.add(kb, [str(clone)], "datalad"), clone
+
+
+def _wait_present(path, limit=60):
+    end = time.time() + limit
+    while time.time() < end and not path.exists():
+        time.sleep(0.2)
+    return path.exists()
+
+
+@pytest.mark.skipif(__import__("kb.datasets").datasets.available() is not None, reason="DataLad")
+def test_get_a_file_and_open_it(client, clone_source):
+    src, clone = clone_source
+    raw = f"/item/{src.id}/raw/runs/r1.dat"
+    r = client.get(raw)                                       # the leaf: not here, with a button to get it
+    page = r.get_data(as_text=True)
+    assert r.status_code == 404 and "not here" in page and f'action="/item/{src.id}/get"' in page
+    csrf = page.split('name="csrf" value="')[1].split('"')[0]
+    r = client.post(f"/item/{src.id}/get", data={"csrf": csrf, "path": "runs/r1.dat", "then": "open"})
+    assert r.status_code == 302, r.get_data(as_text=True)[-900:]
+    assert r.headers["Location"] == f"/item/{src.id}/getting/runs/r1.dat"
+    assert _wait_present(clone / "runs" / "r1.dat")
+    end = time.time() + 30
+    while True:                                              # the waiting page opens the file once it is here
+        r = client.get(f"/item/{src.id}/getting/runs/r1.dat")
+        if r.status_code == 302 or time.time() > end:
+            break
+        assert r.status_code == 202 and 'http-equiv="refresh"' in r.get_data(as_text=True)
+        time.sleep(0.3)
+    assert r.status_code == 302 and "/raw/runs/r1.dat" in r.headers["Location"]
+    assert client.get(r.headers["Location"]).data == b"run one " * 300
+    jobs = client.get("/jobs").get_data(as_text=True)
+    assert "datalad get" in jobs and "runs/r1.dat" in jobs
+
+
+@pytest.mark.skipif(__import__("kb.datasets").datasets.available() is not None, reason="DataLad")
+def test_get_from_a_listing(client, clone_source):
+    src, clone = clone_source
+    page = client.get(f"/item/{src.id}/tree/runs").get_data(as_text=True)
+    assert "not here" in page and 'name="then" value="list"' in page
+    csrf = page.split('name="csrf" value="')[1].split('"')[0]
+    r = client.post(f"/item/{src.id}/get", data={"csrf": csrf, "path": "runs/r1.dat", "then": "list"})
+    assert r.status_code == 302 and r.headers["Location"] == f"/item/{src.id}/tree/runs"
+    assert _wait_present(clone / "runs" / "r1.dat")
+    end = time.time() + 30
+    while "getting" in (page := client.get(f"/item/{src.id}/tree/runs").get_data(as_text=True)) and time.time() < end:
+        time.sleep(0.3)
+    assert ">here<" in page and "not here" not in page
+    # nothing to get: a file in git, a missing path, a path out of the tree
+    for bad in ("nope.dat", "../x"):
+        assert client.post(f"/item/{src.id}/get", data={"csrf": csrf, "path": bad}).status_code in (400, 404)
+
+
+@pytest.mark.skipif(__import__("kb.datasets").datasets.available() is not None, reason="DataLad")
+def test_a_failed_get_says_why(client, clone_source, tmp_path):
+    import shutil
+    src, clone = clone_source
+    shutil.rmtree(tmp_path / "origin", ignore_errors=True)       # nowhere to get it from
+    page = client.get(f"/item/{src.id}/raw/runs/r1.dat").get_data(as_text=True)
+    csrf = page.split('name="csrf" value="')[1].split('"')[0]
+    client.post(f"/item/{src.id}/get", data={"csrf": csrf, "path": "runs/r1.dat"})
+    end = time.time() + 60
+    while (r := client.get(f"/item/{src.id}/getting/runs/r1.dat")).status_code == 202 and time.time() < end:
+        time.sleep(0.3)
+    page = r.get_data(as_text=True)
+    assert r.status_code == 404 and "The last datalad get failed" in page and "Get it and open it" in page
+    assert "failed" in client.get(f"/item/{src.id}/tree/runs").get_data(as_text=True)
