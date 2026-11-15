@@ -791,4 +791,8 @@ It is reached over TCP (a token, a Host check, CSRF fields), over a Unix
 socket (its owner only; `ssh -L` forwards it), or with no port by the
 add-on, whose viewer asks kb for each page through the native host.
 Files from the store are served sandboxed, so a page added from the web
-never acts as kb web.
+never acts as kb web; what such a page loads comes by capability URLs that
+grant reading its own tree of files only. A source's page shows its files
+as a tree with what DataLad knows of them, mirrors load their own styles
+and scripts, every item's page shows its associations both ways, and the
+theme is automatic, light or dark.

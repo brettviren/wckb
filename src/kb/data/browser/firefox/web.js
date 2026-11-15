@@ -10,8 +10,22 @@ let styled = false;
 let refresh = null;
 let shownBlob = null;
 
-function ask(args) {
-  return browser.runtime.sendMessage({kb: {op: "web", args: Object.assign({context}, args)}});
+// kb web's cookies (the colour theme), kept here: the native host keeps nothing between requests.
+let jar = {};
+
+async function ask(args) {
+  const cookie = Object.entries(jar).map(([k, v]) => `${k}=${v}`).join("; ");
+  const r = await browser.runtime.sendMessage({kb: {op: "web", args: Object.assign({context, cookie}, args)}});
+  const set = r && r.headers && r.headers["Set-Cookie"];
+  if (set) {
+    const [pair] = set.split(";");
+    const at = pair.indexOf("=");
+    if (at > 0) {
+      jar[pair.slice(0, at).trim()] = pair.slice(at + 1).trim();
+      browser.storage.local.set({webCookies: jar});
+    }
+  }
+  return r;
 }
 
 function bytes(b64) {
@@ -94,6 +108,8 @@ async function page(doc) {
     styled = true;
   }
   document.title = doc.title;
+  const theme = doc.documentElement.getAttribute("data-theme");
+  if (theme) document.documentElement.setAttribute("data-theme", theme);
   document.body.replaceChildren(...Array.from(doc.body.childNodes, n => document.adoptNode(n)));
   window.scrollTo(0, 0);
   const meta = doc.querySelector('meta[http-equiv="refresh"]');
@@ -164,7 +180,8 @@ document.addEventListener("submit", e => {
 window.addEventListener("hashchange", () => show(location.hash.slice(1) || "/"));
 
 (async () => {
-  const s = Object.assign({}, DEFAULTS, await browser.storage.local.get(DEFAULTS));
+  const s = Object.assign({}, DEFAULTS, await browser.storage.local.get(Object.assign({webCookies: {}}, DEFAULTS)));
+  jar = s.webCookies || {};
   const p = s.profiles.find(x => x.name === s.active) || s.profiles[0] || {};
   context = p.context || "";
   if (!context) return fail("no store context: set one in the add-on's settings");

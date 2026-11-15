@@ -59,8 +59,9 @@ in scope.
   (`kb llm do`: checked steps, the script), `connector` (the browser connector: protocol,
   sessions, jobs, routes, native host, `kb browser serve`) and `browser` (the wckb-connector
   add-on, in `data/browser/firefox/`: pack, native host manifest, Firefox profiles, install) and
-  `web` (`kb web`: the Flask web UI, a package: app and security, pages, files, the add-on's bridge,
-  the server; templates and static files in it). `config` also says which store a command uses (store contexts).
+  `web` (`kb web`: the Flask web UI, a package: app and security, pages, files, source trees,
+  capability URLs, the add-on's bridge, the server; templates and static files in it), `trees` (a
+  source's files on this machine: listings, DataLad facts, mirrors' links made local). `config` also says which store a command uses (store contexts).
 - Schemas: hand-written JSON Schema in `src/kb/schemas/v<N>/`. After
   changing them, run `uv run kb item schema --markdown > docs/reference/schema.md`
   (a test checks this). Additive changes bump `schema.REVISION`. Breaking

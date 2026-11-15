@@ -824,6 +824,27 @@ to be right; please fix the other place.
   blueprints (`kb.web.BLUEPRINTS`, `kb.web.nav`). *Code:* `kb.web`. See
   [decision 0007](decisions/0007-web-ui.md).
 
+**associations**
+: All an item is linked to, out (its references, typed links and people)
+  and in (the same from the other side: supported by, has part, used to
+  build, source of; for a person, what they recorded, created, asserted),
+  each labelled from the item's side. kb web shows them on every item's
+  page. *Code:* `graph.associations`.
+
+**source tree** (kb web)
+: The files of a source item on this machine, browsed as a tree
+  (`/item/SRC/tree/`) and served under one prefix (`/item/SRC/raw/`), with
+  what DataLad says of them (annexed, content here, `whereis`, history) and
+  the items that use each. A tree laid out as the web is (`HOST/PATH`) is a
+  *mirror*: its links to its own site are pointed into the tree as served.
+  *Code:* `kb.trees`, `kb.web.sources`.
+
+**capability URL** (kb web)
+: `/cap/SIG/item/...`: a link that itself grants reading one tree of
+  files (a source's, or a rendition's directory), for pages served
+  sandboxed, which the browser does not give kb web's token. *Code:*
+  `kb.web.caps`.
+
 **route** (browser connector)
 : Where the native host finds kb: `local` (this computer),
   `ssh://[USER@]HOST[:PORT]` (it runs `kb browser serve --stdio` there over

@@ -2689,18 +2689,21 @@ Usage: kb web [OPTIONS]
     ssh -N -L 7700:/run/user/1000/kb/web.sock lab     # ... and read it from another computer
 
 Options:
-  --host TEXT        The address to listen on: 127.0.0.1 (this computer only), 0.0.0.0 (every
-                     interface), a name ...  [default: 127.0.0.1]
-  --port INTEGER     The TCP port (0: any free one).  [default: 7700]
-  --socket PATH      Listen on a Unix socket instead of TCP (only you may connect; default with no
-                     PATH: $XDG_RUNTIME_DIR/kb/web.sock). Forward it with ssh -L.
-  --token SPEC       The token clients give, as a secret spec (file:PATH, env:VAR, ...); default on
-                     TCP: a new one each time.
-  --no-token         Want no token (127.0.0.1 only): anyone on this computer can read the store.
-  --allow-host NAME  Accept requests for this host name too (repeatable), e.g. behind a proxy or an
-                     SSH forward.
-  --open             Open it in the web browser.
-  -h, --help         Show this message and exit.
+  --host TEXT                The address to listen on: 127.0.0.1 (this computer only), 0.0.0.0
+                             (every interface), a name ...  [default: 127.0.0.1]
+  --port INTEGER             The TCP port (0: any free one).  [default: 7700]
+  --socket PATH              Listen on a Unix socket instead of TCP (only you may connect; default
+                             with no PATH: $XDG_RUNTIME_DIR/kb/web.sock). Forward it with ssh -L.
+  --token SPEC               The token clients give, as a secret spec (file:PATH, env:VAR, ...);
+                             default on TCP: a new one each time.
+  --no-token                 Want no token (127.0.0.1 only): anyone on this computer can read the
+                             store.
+  --allow-host NAME          Accept requests for this host name too (repeatable), e.g. behind a
+                             proxy or an SSH forward.
+  --theme [auto|light|dark]  The colour theme until a reader picks one (auto follows the browser's).
+                             [default: auto]
+  --open                     Open it in the web browser.
+  -h, --help                 Show this message and exit.
 ```
 
 ## kb cli

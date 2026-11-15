@@ -1,0 +1,45 @@
+{# A directory of a source (kb.trees.listing) as a table. #}
+{% macro listing(rec, t, dataset) %}
+<p class="crumbs path">
+  <a href="{{ url_for('sources.tree', ident=rec.id) }}">{{ rec.data.title or rec.id }}</a>
+  {% for name, rel in t.crumbs %} / <a href="{{ url_for('sources.tree', ident=rec.id, sub=rel) }}">{{ name }}</a>{% endfor %}
+  {% if t.index %} · <a href="{{ raw_url(ident=rec.id, sub=(t.rel + '/' if t.rel else '')) }}">view as a web page</a>{% endif %}
+  {% if t.site %} · a copy of {{ t.site }}{% endif %}
+</p>
+{% if dataset and t.annexed %}<p class="note">{{ t.annexed }} annexed file{{ "" if t.annexed == 1 else "s" }} here{% if t.absent %}, {{ t.absent }} without content on this machine (<code>datalad get</code> gets it){% endif %}.</p>{% endif %}
+<table class="tree">
+  <thead><tr><th>name</th><th class="num">size</th>{% if dataset %}<th>annex</th>{% endif %}<th>used by</th></tr></thead>
+  <tbody>
+  {% if t.rel %}<tr><td><a href="{{ url_for('sources.tree', ident=rec.id, sub=t.rel.rpartition('/')[0]) }}">..</a></td><td></td>{% if dataset %}<td></td>{% endif %}<td></td></tr>{% endif %}
+  {% for e in t.entries %}
+    <tr{% if not e.present %} class="absent"{% endif %}>
+      {% if e.dir %}
+        <td><a class="dir" href="{{ url_for('sources.tree', ident=rec.id, sub=e.rel) }}">{{ e.name }}/</a></td>
+        <td></td>{% if dataset %}<td></td>{% endif %}
+        <td class="meta">{% if e.used %}{{ e.used }} file{{ "" if e.used == 1 else "s" }}{% endif %}</td>
+      {% else %}
+        <td><a href="{{ raw_url(ident=rec.id, sub=e.rel) }}">{{ e.name }}</a>
+          <a class="info" href="{{ url_for('sources.tree', ident=rec.id, sub=e.rel) }}" title="about this file">ⓘ</a></td>
+        <td class="num">{{ e.size|size if e.size is not none else "" }}</td>
+        {% if dataset %}<td class="meta">{% if e.annexed %}{{ "here" if e.present else "not here" }}{% else %}git{% endif %}</td>{% endif %}
+        <td>{% for i in e["items"][:3] %}<a href="{{ url_for('pages.item', ident=i) }}"><code>{{ i }}</code></a> {% endfor %}{% if e["items"]|length > 3 %}<span class="meta">+{{ e["items"]|length - 3 }}</span>{% endif %}</td>
+      {% endif %}
+    </tr>
+  {% else %}
+    <tr><td colspan="4" class="note">Empty.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+{% macro facts(d) %}
+<dl class="facts">
+  <dt>type</dt><dd>{{ d.type }}</dd>
+  {% if d.datalad_id %}<dt>DataLad ID</dt><dd><code>{{ d.datalad_id }}</code></dd>{% elif d.source_id %}<dt>identity</dt><dd><code>{{ d.source_id }}</code></dd>{% endif %}
+  <dt>here</dt><dd>{{ d.here or "not on this machine" }}</dd>
+  {% if d.branch %}<dt>branch</dt><dd>{{ d.branch }}</dd>{% endif %}
+  {% if d.head %}<dt>version</dt><dd><code>{{ d.head.commit }}</code> {{ d.head.date }}: {{ d.head.subject }}</dd>{% endif %}
+  {% if d.annex is defined %}<dt>git-annex</dt><dd>{{ "yes" if d.annex else "no" }}</dd>{% endif %}
+  {% for u in d.urls %}<dt>{{ "cloned from" if loop.first else "" }}</dt><dd>{{ u }}</dd>{% endfor %}
+  {% for p in d.paths %}<dt>{{ "on" if loop.first else "" }}</dt><dd>{{ p.host }}: {{ p.path }}</dd>{% endfor %}
+</dl>
+{% endmacro %}

@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% from "_assoc.html" import associations %}
+{% from "_tree.html" import listing, facts as source_facts %}
 {% block title %}{{ v.title or v.id }}{% endblock %}
 {% block main %}
 {% set file_of = {} %}{% for f in files %}{% set _ = file_of.update({f.name: f.file}) %}{% endfor %}
@@ -18,20 +20,20 @@
   {% if text %}
     <h2>{{ text.name }}</h2>
     <pre class="text{% if text.markdown %} md{% endif %}">{{ text.text|link_ids }}</pre>
-    {% if text.cut %}<p class="note">The text goes on: <a href="{{ url_for('files.rendition', ident=v.id, name=text.name, sub=file_of.get(text.name, '')) }}">all of it</a>.</p>{% endif %}
+    {% if text.cut %}<p class="note">The text goes on: <a href="{{ file_url(ident=v.id, name=text.name, sub=file_of.get(text.name, '')) }}">all of it</a>.</p>{% endif %}
   {% elif v.excerpt %}
     <h2>{{ v.excerpt.from }}</h2>
     <pre class="text">{{ v.excerpt.text|link_ids }}</pre>
   {% endif %}
 
-  {% if v.relations %}
-  <h2>Links</h2>
-  <ul class="relations">
-  {% for label, ref, title in v.relations %}
-    <li><span class="rel">{{ label }}</span>
-      {% if "://" in ref %}<a href="{{ ref }}">{{ ref }}</a>{% else %}<a href="{{ url_for('pages.item', ident=ref.split('#')[0].split('@')[0]) }}">{{ title }}</a> <code>{{ ref }}</code>{% endif %}</li>
-  {% endfor %}
-  </ul>
+  {% if rec.kind == "source" %}
+    <h2>Files</h2>
+    {% if tree %}{{ listing(rec, tree, rec.data.source_type in ("datalad", "indico")) }}
+    {% else %}<p class="note">{{ tree_error }}</p>{% endif %}
+    {% if dataset.log %}
+    <h2>History</h2>
+    <table class="jobs"><tbody>{% for c in dataset.log %}<tr><td><code>{{ c.commit }}</code></td><td>{{ c.date }}</td><td>{{ c.author }}</td><td>{{ c.subject }}</td></tr>{% endfor %}</tbody></table>
+    {% endif %}
   {% endif %}
 </section>
 <aside>
@@ -41,12 +43,25 @@
   <h2>Content</h2>
   <ul class="files">
   {% for r in v.renditions %}
-    <li><a href="{{ url_for('files.rendition', ident=v.id, name=r.name, sub=file_of.get(r.name, '')) }}">{{ r.label }}</a>
+    <li><a href="{{ file_url(ident=v.id, name=r.name, sub=file_of.get(r.name, '')) }}">{{ r.label }}</a>
       <span class="meta">{{ r.type }}{% if r.size %}, {{ r.size }}{% endif %} · #{{ r.name }}</span>
-      <a class="dl" href="{{ url_for('files.rendition', ident=v.id, name=r.name, sub=file_of.get(r.name, ''), download=1) }}" title="download">⤓</a>
+      <a class="dl" href="{{ file_url(ident=v.id, name=r.name, sub=file_of.get(r.name, ''), download=1) }}" title="download">⤓</a>
       {% if r.where %}<div class="meta">{{ r.where|join('; ') }}</div>{% endif %}</li>
   {% endfor %}
   </ul>
+  {% endif %}
+  {% if rec.kind == "source" %}
+  <h2>{{ "Dataset" if rec.data.source_type in ("datalad", "indico") else "Source" }}</h2>
+  {{ source_facts(dataset) }}
+  {% if dataset.remotes %}<h2>Siblings</h2>
+  <ul class="facets">{% for r in dataset.remotes %}<li><span>{{ r.name }}</span> <span class="meta">{{ r.url }}</span></li>{% endfor %}</ul>{% endif %}
+  {% if dataset.subdatasets %}<h2>Subdatasets</h2>
+  <ul class="assoc">{% for d in dataset.subdatasets %}<li><a href="{{ url_for('sources.tree', ident=rec.id, sub=d.path) }}">{{ d.path }}</a>{% if d.url %}<div class="meta">{{ d.url }}</div>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  {% if dataset.tags %}<h2>Tags</h2><p class="tags">{% for t in dataset.tags %}<code>{{ t }}</code> {% endfor %}</p>{% endif %}
+  {% if rec.data.source_type in ("datalad", "indico") %}<h2>With DataLad</h2>
+  <pre class="text cmd">{% if dataset.urls %}datalad clone {{ dataset.urls[0] }}
+{% endif %}kb source clone {{ rec.id }}{% if dataset.here %}
+cd {{ dataset.here }} &amp;&amp; datalad get PATH{% endif %}</pre>{% endif %}
   {% endif %}
   {% if v.links %}
   <h2>Elsewhere</h2>
@@ -54,4 +69,5 @@
   {% endif %}
 </aside>
 </div>
+{{ associations(rec.id, assoc) }}
 {% endblock %}

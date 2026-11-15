@@ -279,3 +279,83 @@ def dag(kb: Store, fmt: str = "json") -> str:
         lines.append("}")
         return "\n".join(lines)
     raise KBError("dag format is json or dot")
+
+
+# -- associations: everything an item is linked to, both ways ---------------------------------------
+
+#: How people are linked to an item: (field, label from the item, label from the person).
+PEOPLE_LINKS = (("created.by", "recorded by", "recorded"), ("created.with", "with", "took part in"),
+                ("creators", "created by", "creator of"), ("asserted_by", "asserted by", "asserted"))
+
+
+def _people(kb: Store) -> dict[str, str]:
+    """Person items by their ID, and by their name and handles (lower case)."""
+    import json as _json
+    out = {}
+    for ident, name, title, handles in kb.conn.execute(
+            "SELECT id, json_extract(json, '$.name'), json_extract(json, '$.title'), json_extract(json, '$.handles') "
+            "FROM items WHERE kind = 'person'"):
+        out[ident] = ident
+        for n in (name, title, *(_json.loads(handles).values() if handles else ())):
+            if n:
+                out.setdefault(str(n).lower(), ident)
+    return out
+
+
+def _brief(kb: Store, ident: str) -> dict:
+    r = kb.conn.execute("SELECT kind, json_extract(json, '$.title'), json_extract(json, '$.status') FROM items "
+                        "WHERE id = ?", (ident,)).fetchone()
+    if r is None:
+        return {"id": ident, "here": False}
+    return {"id": ident, "kind": r[0], "title": r[1], "status": r[2], "here": True,
+            "current": kb.is_current(ident)}
+
+
+def _group(pairs: list[tuple[str, dict]], limit: int) -> list[dict]:
+    groups: dict[str, list] = {}
+    for lab, it in pairs:
+        if all(x.get("id") != it.get("id") or x.get("name") != it.get("name") for x in groups.get(lab, [])):
+            groups.setdefault(lab, []).append(it)
+    return [{"label": lab, "items": items[:limit], "total": len(items)} for lab, items in sorted(groups.items())]
+
+
+def associations(kb: Store, ident: str, limit: int = 40) -> dict:
+    """The item's links to others (out) and others' to it (in), grouped by how they read from its side:
+    references and typed links (the refs table), and people (who recorded it, created it, asserted it;
+    for a person, what they did).  A group lists at most LIMIT items, with its total."""
+    rec = kb.get(ident)
+    out = [(label(rel, True), _brief(kb, dst))
+           for dst, rel in kb.conn.execute("SELECT dst, rel FROM refs WHERE src = ? AND dst != ?", (ident, ident))]
+    inn = [(label(rel, False), _brief(kb, src))
+           for src, rel in kb.conn.execute("SELECT src, rel FROM refs WHERE dst = ? AND src != ?", (ident, ident))]
+    people = _people(kb)
+    d = rec.data
+    agents = {"created.by": [(d.get("created") or {}).get("by")], "created.with": (d.get("created") or {}).get("with", []),
+              "creators": d.get("creators", []), "asserted_by": [a.get("who") for a in d.get("asserted_by", [])]}
+    for field, lab, _ in PEOPLE_LINKS:
+        for who in agents[field]:
+            if not who:
+                continue
+            pid = people.get(who) or people.get(str(who).lower())
+            out.append((lab, _brief(kb, pid) if pid else {"name": who, "here": False}))
+    if rec.kind == "person":
+        names = [ident] + [n for n in (d.get("name"), d.get("title")) if n]
+        marks = ",".join("?" * len(names))
+        for field, _, lab in PEOPLE_LINKS:
+            if field == "created.by":
+                q = f"SELECT id FROM items WHERE json_extract(json, '$.created.by') IN ({marks})"
+            elif field == "created.with":
+                q = f"SELECT i.id FROM items i, json_each(i.json, '$.created.with') w WHERE w.value IN ({marks})"
+            elif field == "creators":
+                q = f"SELECT i.id FROM items i, json_each(i.json, '$.creators') w WHERE w.value IN ({marks})"
+            else:
+                q = (f"SELECT i.id FROM items i, json_each(i.json, '$.asserted_by') w "
+                     f"WHERE json_extract(w.value, '$.who') IN ({marks})")
+            inn += [(lab, _brief(kb, r[0])) for r in kb.conn.execute(q, names) if r[0] != ident]
+    return {"out": _group(out, limit), "in": _group(inn, limit)}
+
+
+def related_all(kb: Store, ident: str, direction: str, lab: str) -> list[dict]:
+    """Every item in one group of associations() (no limit)."""
+    got = associations(kb, ident, limit=10**9)
+    return next((g["items"] for g in got[direction] if g["label"] == lab), [])

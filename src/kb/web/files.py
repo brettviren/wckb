@@ -27,6 +27,23 @@ def _send(path, media_type=None, name=None):
     return resp
 
 
+def _in_tree(kb, rendition) -> str | None:
+    """Where kb web serves the rendition from its source's tree, when it is a file of one here: the whole
+    tree is served there, so a page (a mirror, a site laid out as the web is) finds all it loads."""
+    from flask import url_for
+
+    from .. import trees
+    for loc in rendition.get("locations", []):
+        src = kb.items.get(loc.get("source")) if loc.get("type") in ("datalad", "source") else None
+        if src is None or src.kind != "source" or not loc.get("path"):
+            continue
+        root = trees.source_root(kb, src)
+        if root is not None and (root / loc["path"]).exists():
+            from . import cap_url
+            return cap_url(url_for("sources.raw", ident=src.id, sub=loc["path"]))
+    return None
+
+
 @bp.route("/item/<ident>/files/<name>/", defaults={"sub": ""})
 @bp.route("/item/<ident>/files/<name>/<path:sub>")
 def rendition(ident, name, sub):
@@ -37,6 +54,10 @@ def rendition(ident, name, sub):
         r = rec.rendition(name)
     except KBError as exc:
         abort(404, str(exc))
+    if not request.args.get("download"):
+        there = _in_tree(kb, r)
+        if there:
+            return redirect(there)
     path = content.resolve(kb, rec, r, fetch_urls=False)
     if path is None:
         url = next((loc["url"] for loc in r.get("locations", []) if loc.get("type") == "url"), None)

@@ -1,0 +1,31 @@
+{# An item's associations (kb.graph.associations): out from it, and in to it, grouped by how they read from its side. #}
+{% macro one(it) -%}
+  {%- if it.here -%}
+    <a href="{{ url_for('pages.item', ident=it.id) }}">{{ it.title or it.id }}</a>
+    <span class="meta">{{ it.kind }}{% if it.current is false %} · replaced{% endif %} · <code>{{ it.id }}</code></span>
+  {%- elif it.id -%}
+    <code>{{ it.id }}</code> <span class="meta">not in this store</span>
+  {%- else -%}
+    {{ it.name }} <span class="meta">(no person item)</span>
+  {%- endif -%}
+{%- endmacro %}
+{% macro side(ident, groups, direction, empty) %}
+  {% for g in groups %}
+    <h3>{{ g.label }} <span class="count">{{ g.total }}</span></h3>
+    <ul class="assoc">
+      {% for it in g["items"] %}<li>{{ one(it) }}</li>{% endfor %}
+      {% if g.total > g["items"]|length %}<li><a href="{{ url_for('pages.related', ident=ident, direction=direction, label=g.label) }}">all {{ g.total }} →</a></li>{% endif %}
+    </ul>
+  {% else %}
+    <p class="note">{{ empty }}</p>
+  {% endfor %}
+{% endmacro %}
+{% macro associations(ident, a) %}
+<section class="associations">
+  <h2>Associations</h2>
+  <div class="two">
+    <div><h4>From this item</h4>{{ side(ident, a.out, "out", "It refers to no other item.") }}</div>
+    <div><h4>To this item</h4>{{ side(ident, a["in"], "in", "No other item refers to it.") }}</div>
+  </div>
+</section>
+{% endmacro %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ f.name }}{% endblock %}
+{% block main %}
+<p class="crumbs path"><a href="{{ url_for('sources.tree', ident=rec.id) }}">{{ rec.data.title or rec.id }}</a>
+  {% for name, rel in crumbs[:-1] %} / <a href="{{ url_for('sources.tree', ident=rec.id, sub=rel) }}">{{ name }}</a>{% endfor %}</p>
+<h1>{{ f.name }}</h1>
+<p class="actions">
+  {% if f.present %}<a href="{{ raw_url(ident=rec.id, sub=f.rel) }}">Open</a>
+  <a href="{{ raw_url(ident=rec.id, sub=f.rel, download=1) }}">Download</a>{% endif %}
+</p>
+<div class="columns">
+<section>
+  <h2>Used by</h2>
+  {% if f["items"] %}<ul class="assoc">{% for i in f["items"] %}<li><a href="{{ url_for('pages.item', ident=i) }}"><code>{{ i }}</code></a></li>{% endfor %}</ul>
+  {% else %}<p class="note">No item of this store has this file as a rendition.</p>{% endif %}
+  {% if f.log %}
+  <h2>Changes</h2>
+  <table class="jobs"><tbody>{% for c in f.log %}<tr><td><code>{{ c.commit }}</code></td><td>{{ c.date }}</td><td>{{ c.author }}</td><td>{{ c.subject }}</td></tr>{% endfor %}</tbody></table>
+  {% endif %}
+</section>
+<aside>
+  <h2>About</h2>
+  <dl class="facts">
+    <dt>path</dt><dd><code>{{ f.rel }}</code></dd>
+    {% if f.size is not none %}<dt>size</dt><dd>{{ f.size|size }}</dd>{% endif %}
+    <dt>content</dt><dd>{{ "here" if f.present else "not on this machine" }}</dd>
+    {% if f.annexed %}<dt>annex key</dt><dd><code>{{ f.key }}</code></dd>{% elif dataset %}<dt>kept</dt><dd>in git</dd>{% endif %}
+  </dl>
+  {% if f.annexed %}
+  <h2>Where its content is</h2>
+  <ul class="assoc">{% for w in f.whereis %}<li>{{ w.description }}{% if w.here %} <span class="badge done">here</span>{% endif %}{% for u in w.urls %}<div class="meta">{{ u }}</div>{% endfor %}</li>{% else %}<li class="note">git-annex knows of no copy.</li>{% endfor %}</ul>
+  {% if not f.present %}<p class="note">To get it: <code>datalad get {{ f.rel }}</code></p>{% endif %}
+  {% endif %}
+</aside>
+</div>
+{% endblock %}

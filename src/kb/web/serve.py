@@ -31,7 +31,7 @@ def allowed_hosts(host: str, extra=()) -> set[str] | None:
 
 
 def serve(ctx, host: str = DEFAULT_HOST, port: int = DEFAULT_PORT, socket_path: Path | None = None,
-          token: str | None = None, no_token: bool = False, allow_hosts=(), ready=None) -> None:
+          token: str | None = None, no_token: bool = False, allow_hosts=(), ready=None, theme: str = "auto") -> None:
     """Serve kb web for CTX's store until interrupted.  On a Unix socket (SOCKET_PATH) no token is wanted
     unless TOKEN (a secret spec) is given; on TCP one is (TOKEN's, else a new one), unless NO_TOKEN.
     READY(url) is called once listening, with the address to open (the token in it)."""
@@ -60,7 +60,7 @@ def serve(ctx, host: str = DEFAULT_HOST, port: int = DEFAULT_PORT, socket_path: 
                 path.unlink()
             finally:
                 probe.close()
-        app = create_app(ctx, secret, None)
+        app = create_app(ctx, secret, None, theme)
         old = os.umask(0o177)
         try:
             srv = make_server(f"unix://{path}", 0, app, threaded=True)
@@ -71,7 +71,7 @@ def serve(ctx, host: str = DEFAULT_HOST, port: int = DEFAULT_PORT, socket_path: 
     else:
         if no_token and host not in LOOPBACK:
             raise KBError(f"--no-token on {host}: anyone who reaches it could read the store; give a token")
-        app = create_app(ctx, secret, allowed_hosts(host, allow_hosts))
+        app = create_app(ctx, secret, allowed_hosts(host, allow_hosts), theme)
         try:
             srv = make_server(host, port, app, threaded=True)
         except OSError as exc:

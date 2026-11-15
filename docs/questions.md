@@ -463,6 +463,13 @@ Status:
   inbox, with their reviews (rendering.md). Staleness and `kb lint`
   findings. A page of the item graph.
 
+**W1b. Mirrors in the add-on's viewer.** *(open)*
+- The viewer shows a web page in a frame with no scripts and nothing it
+  loads (its address is the add-on's, not kb's). A service-worker-like
+  proxy (Firefox's `webRequest` with `filterResponseData` on a fake host)
+  could serve whole trees through the native host. Worth it, or is
+  `kb web` over a socket enough?
+
 **W2. Should kb web write?** *(open)*
 - Today only through jobs (`kb add`). Editing tags and summaries, linking,
   recording a review, accepting a bundle: each would need the autonomy

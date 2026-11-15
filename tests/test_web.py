@@ -88,7 +88,7 @@ def test_token_host_and_csrf(ctx, items):
     assert c.get("/?token=nope", headers={"Host": "localhost"}).status_code == 403
     r = c.get("/browse?token=s3cret&kind=topic", headers={"Host": "localhost"})
     assert r.status_code == 302 and r.headers["Location"] == "/browse?kind=topic"     # the token leaves the URL
-    assert "HttpOnly" in r.headers["Set-Cookie"] and "SameSite=Strict" in r.headers["Set-Cookie"]
+    assert "HttpOnly" in r.headers["Set-Cookie"] and "SameSite=Lax" in r.headers["Set-Cookie"]
     assert c.get("/", headers={"Host": "localhost"}).status_code == 200                 # the cookie now
     assert c.get("/", headers={"Host": "attacker.example"}).status_code == 400          # DNS rebinding
     assert c.post("/add", data={"url": "https://x.org/"}, headers={"Host": "localhost"}).status_code == 400
@@ -181,3 +181,124 @@ def test_unix_socket_server(ctx, items, tmp_path):
 def test_cli():
     r = CliRunner().invoke(main, ["web", "--help"])
     assert r.exit_code == 0 and "--socket" in r.output
+
+
+# -- associations, source trees, mirrors, themes -------------------------------------------------
+
+def test_associations_both_ways_and_people(kb, client):
+    from kb import graph
+    person = authoring.new(kb, "person", {"title": "Ann Example", "name": "Ann Example", "handles": {"unix": "ann"}},
+                           slug="ann")
+    a = authoring.add_note(kb, "Grounding fixed the TPC noise.", {"creators": ["Ann Example"]})
+    b = authoring.add_note(kb, "The TPC noise was seen in run 1234.", {})
+    graph.link(kb, a.id, "supports", b.id)
+    pa = client.get(f"/item/{a.id}").get_data(as_text=True)
+    out_side, in_side = pa.split("From this item")[1].split("To this item")
+    assert "supports" in out_side and b.id in out_side and "created by" in out_side and person.id in out_side
+    pb = client.get(f"/item/{b.id}").get_data(as_text=True)
+    assert "supported by" in pb.split("To this item")[1] and a.id in pb.split("To this item")[1]
+    pp = client.get(f"/item/{person.id}").get_data(as_text=True).split("To this item")[1]
+    assert "creator of" in pp and a.id in pp
+    full = client.get(f"/item/{person.id}/related/in/creator of").get_data(as_text=True)
+    assert a.id in full
+
+
+@pytest.fixture
+def tree_source(kb, tmp_path):
+    """A filesystem source holding a site mirrored as the web is laid out (HOST/PATH)."""
+    from kb import sources
+    root = tmp_path / "web"
+    site = root / "docs.example.org" / "guide"
+    site.mkdir(parents=True)
+    (site / "index.html").write_text('<link rel="stylesheet" href="/guide/_static/s.css">'
+                                     '<a href="https://docs.example.org/guide/a.html">A</a> <a href="a.html">a</a>'
+                                     '<a href="https://elsewhere.org/">out</a>')
+    (site / "a.html").write_text("<p>A</p>")
+    (site / "_static").mkdir()
+    (site / "_static" / "s.css").write_text("body{background:url(/guide/_static/bg.png)}")
+    (root / "notes.txt").write_text("plain")
+    rec = sources.add(kb, [str(root)], "filesystem", title="Web copies")
+    doc = authoring.add(kb, "document", [str(site / "a.html")], {"title": "A", "summary": "Page A.", "creators": ["T"],
+                                                                 "doctype": "manual", "date": "2026-01-01"},
+                        guess=False, target=str(site / "a.html"))
+    assert doc.rendition("original")["locations"][0]["type"] == "source"
+    return rec, doc
+
+
+def test_a_source_shows_its_file_tree(client, tree_source):
+    src, doc = tree_source
+    page = client.get(f"/item/{src.id}").get_data(as_text=True)
+    assert "docs.example.org/" in page and "notes.txt" in page and "Associations" in page
+    t = client.get(f"/item/{src.id}/tree/docs.example.org/guide").get_data(as_text=True)
+    assert "a.html" in t and doc.id in t and "a copy of docs.example.org" in t       # used by the item
+    assert client.get(f"/item/{src.id}/tree/docs.example.org/guide/a.html").status_code == 200   # a file's page
+    assert client.get(f"/item/{src.id}/tree/../..").status_code == 404
+    assert client.get(f"/item/{src.id}/raw/notes.txt").data == b"plain"
+
+
+def test_a_mirror_loads_what_it_loads(ctx, tree_source):
+    """Served sandboxed, a mirrored page loads its styles by a capability URL (no token cookie needed), and
+    its links to its own site are pointed into the tree."""
+    from kb.web.caps import sign
+    src, doc = tree_source
+    app = create_app(ctx, token="s3cret")
+    c = app.test_client()
+    tree = f"/item/{src.id}/raw/"
+    cap = f"/cap/{sign(app.config['KB_CAP'], tree)}"
+    base = f"{cap}{tree}docs.example.org"
+    assert c.get(f"{tree}docs.example.org/guide/").status_code == 403         # no token
+    r = c.get(f"{base}/guide")
+    assert r.status_code == 302 and r.headers["Location"] == "guide/"         # relative: stays a capability
+    html = c.get(f"{base}/guide/").get_data(as_text=True)
+    assert f'href="{base}/guide/_static/s.css"' in html and f'href="{base}/guide/a.html"' in html
+    assert 'href="a.html"' in html and 'href="https://elsewhere.org/"' in html
+    css = c.get(f"{base}/guide/_static/s.css")
+    assert f"url({base}/guide/_static/bg.png)" in css.get_data(as_text=True) and css.headers["Content-Security-Policy"]
+    # a capability reaches its tree only, and only to read
+    assert c.get(f"{cap}/item/{doc.id}/json").status_code == 403
+    assert c.get(f"/cap/{'0' * 20}{tree}notes.txt").status_code == 403
+    assert c.post(f"{base}/guide/", data={}).status_code == 403
+    # an item's file in a source's tree is served from the tree, so what it loads is found
+    r = c.get(f"/item/{doc.id}/files/original/a.html", headers={"Authorization": "Bearer s3cret"})
+    assert r.status_code == 302 and r.headers["Location"] == f"{base}/guide/a.html"
+    # the pages of kb web link to files by their capability
+    page = c.get(f"/item/{src.id}/tree/docs.example.org/guide", headers={"Authorization": "Bearer s3cret"})
+    assert f'href="{base}/guide/a.html"' in page.get_data(as_text=True)
+
+
+@pytest.mark.skipif(__import__("kb.datasets").datasets.available() is not None, reason="DataLad")
+def test_a_dataset_shows_datalad_facts(kb, client, tmp_path):
+    import datalad.api as dl
+
+    from kb import datasets
+    root = tmp_path / "ds"
+    dl.create(str(root), result_renderer="disabled")
+    (root / "big.dat").write_bytes(b"x" * 2000)
+    dl.save(dataset=str(root), message="data", result_renderer="disabled")
+    doc = authoring.add(kb, "dataset", [str(root / "big.dat")], {"title": "Big", "summary": "Bytes.", "x": {}},
+                        guess=False)
+    src = kb.get(doc.rendition("original")["locations"][0]["source"])
+    page = client.get(f"/item/{src.id}").get_data(as_text=True)
+    assert datasets.dataset_id(root) in page and "big.dat" in page and "datalad get" in page
+    f = client.get(f"/item/{src.id}/tree/big.dat").get_data(as_text=True)
+    assert "annex key" in f and "here" in f and doc.id in f and "data" in f      # key, whereis, used by, log
+
+
+def test_themes(client, items):
+    assert 'data-theme="auto"' in client.get("/").get_data(as_text=True)
+    r = client.get("/theme/dark?next=/browse")
+    assert r.status_code == 302 and r.headers["Location"] == "/browse" and "kb-theme=dark" in r.headers["Set-Cookie"]
+    assert 'data-theme="dark"' in client.get("/browse").get_data(as_text=True)
+    assert client.get("/theme/neon").status_code == 404
+    assert client.get("/theme/light?next=//evil.example/").headers["Location"] == "/"
+
+
+def test_the_viewer_keeps_its_theme(named):  # noqa: F811
+    c = Client(Route("local"), {})
+    try:
+        r = c.call("web", context=named, path="/theme/dark")
+        assert "kb-theme=dark" in r["headers"]["Set-Cookie"]
+        r = c.call("web", context=named, path="/", cookie="kb-theme=dark")
+        assert b'data-theme="dark"' in base64.b64decode(r["body"])
+    finally:
+        c.close()

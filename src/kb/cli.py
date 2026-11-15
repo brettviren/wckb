@@ -2898,9 +2898,11 @@ def secret_test_cmd(spec):
 @click.option("--no-token", is_flag=True, help="Want no token (127.0.0.1 only): anyone on this computer can read the store.")
 @click.option("--allow-host", "allow_hosts", multiple=True, metavar="NAME",
               help="Accept requests for this host name too (repeatable), e.g. behind a proxy or an SSH forward.")
+@click.option("--theme", type=click.Choice(["auto", "light", "dark"]), default="auto", show_default=True,
+              help="The colour theme until a reader picks one (auto follows the browser's).")
 @click.option("--open", "open_it", is_flag=True, help="Open it in the web browser.")
 @pass_ctx
-def web_cmd(c, host, port, socket_path, token, no_token, allow_hosts, open_it):
+def web_cmd(c, host, port, socket_path, token, no_token, allow_hosts, theme, open_it):
     """A web UI for the store: search, browse, read items and their files, add web pages.
 
     It serves the store of the store context (read-only: what it adds goes
@@ -2932,7 +2934,7 @@ def web_cmd(c, host, port, socket_path, token, no_token, allow_hosts, open_it):
         if open_it and socket_path is None:
             import webbrowser
             webbrowser.open(url)
-    serve(ctx, host, port, socket_path, token, no_token, allow_hosts, ready)
+    serve(ctx, host, port, socket_path, token, no_token, allow_hosts, ready, theme=theme)
 
 
 @command(browser_grp, "install")

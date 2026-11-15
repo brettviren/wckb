@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 #: Bytes of a body per reply.
 CHUNK = 600 * 1024
 #: Response headers passed on to the add-on.
-HEADERS = ("Content-Type", "Content-Length", "Content-Range", "Location", "Content-Disposition")
+HEADERS = ("Content-Type", "Content-Length", "Content-Range", "Location", "Content-Disposition", "Set-Cookie")
 
 _apps: dict[str, object] = {}
 
@@ -44,9 +44,10 @@ def call(ctx, msg: dict) -> dict:
     if isinstance(form, list):
         form = {k: v for k, v in form}
     ranged = method == "GET"
-    code, hdrs, body = _run(app, method, path, qs, form, (offset, offset + CHUNK - 1) if ranged else None)
+    cookie = msg.get("cookie") or None                # the viewer's own (kb-theme): it keeps them itself
+    code, hdrs, body = _run(app, method, path, qs, form, (offset, offset + CHUNK - 1) if ranged else None, cookie)
     if code == 416 and offset == 0:                  # an empty file has no bytes 0-
-        code, hdrs, body = _run(app, method, path, qs, form, None)
+        code, hdrs, body = _run(app, method, path, qs, form, None, cookie)
     out = {"status": code, "headers": {k: v for k, v in hdrs.items() if k in HEADERS}}
     if code == 206:                                  # the range asked for
         total = hdrs.get("Content-Range", "").rpartition("/")[2]
@@ -62,10 +63,12 @@ def call(ctx, msg: dict) -> dict:
     return out
 
 
-def _run(app, method, path, qs, form, byte_range):
+def _run(app, method, path, qs, form, byte_range, cookie=None):
     """Status, headers and (up to the end of BYTE_RANGE) the body of APP's answer to the request."""
     from werkzeug.test import EnvironBuilder, run_wsgi_app
     headers = {"Range": f"bytes={byte_range[0]}-{byte_range[1]}"} if byte_range else {}
+    if cookie:
+        headers["Cookie"] = cookie
     b = EnvironBuilder(path=path, method=method, query_string=qs, data=form, headers=headers,
                        environ_overrides={"kb.trusted": True})
     try:

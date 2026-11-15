@@ -79,10 +79,34 @@ def item(ident):
     from ..render import Lookup, item_view, web_url
     kb, rec = _item(ident)
     v = item_view(rec, Lookup(kb), kb, kb.cfg.raw)
+    from ..graph import associations
     text = _full_text(kb, rec)
+    extra = {}
+    if rec.kind == "source":
+        from .. import trees
+        extra["dataset"] = trees.dataset(kb, rec)
+        try:
+            extra["tree"] = trees.listing(kb, rec, "")
+        except KBError as exc:
+            extra["tree_error"] = str(exc)
     return render_template("item.html", v=v, rec=rec, web=web_url(rec.data), text=text,
                            current=kb.is_current(rec.id), replaced_by=kb.superseded_by.get(rec.id, []),
-                           files=_files(rec))
+                           files=_files(rec), assoc=associations(kb, rec.id, limit=ASSOCIATED), **extra)
+
+
+#: Items shown per kind of association on an item's page (the rest on its own page).
+ASSOCIATED = 25
+
+
+@bp.route("/item/<ident>/related/<direction>/<path:label>")
+def related(ident, direction, label):
+    """Every item in one group of an item's associations (DIRECTION: out or in)."""
+    from ..graph import related_all
+    kb, rec = _item(ident)
+    if direction not in ("out", "in"):
+        abort(404)
+    return render_template("related.html", rec=rec, direction=direction, label=label,
+                           items=related_all(kb, rec.id, direction, label))
 
 
 def _files(rec) -> list[dict]:
@@ -143,6 +167,18 @@ def similar_url():
     if not found["items"]:
         return render_template("not_found.html", url=url), 404
     return redirect(url_for("pages.similar", ident=found["items"][0]["id"]))
+
+
+@bp.route("/theme/<choice>")
+def theme(choice):
+    """Keep the colour theme CHOICE (auto, light, dark) in a cookie, and go back to ?next=."""
+    from . import THEME_COOKIE, THEMES
+    if choice not in THEMES:
+        abort(404, f"no theme {choice}: one of {', '.join(THEMES)}")
+    back = request.args.get("next", "/")
+    resp = redirect(back if back.startswith("/") and not back.startswith("//") else "/")
+    resp.set_cookie(THEME_COOKIE, choice, max_age=365 * 24 * 3600, samesite="Lax")
+    return resp
 
 
 @bp.route("/artifacts")

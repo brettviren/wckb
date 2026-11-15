@@ -35,7 +35,7 @@ from ..errors import KBError
 log = logging.getLogger(__name__)
 
 #: Modules whose blueprint (``bp``) the app registers, in order.
-BLUEPRINTS = ["kb.web.pages", "kb.web.files"]
+BLUEPRINTS = ["kb.web.pages", "kb.web.files", "kb.web.sources"]
 
 
 @dataclass
@@ -65,21 +65,38 @@ def available() -> str | None:
     return None
 
 
-def create_app(ctx, token: str | None = None, allowed_hosts: set[str] | None = None):
+#: Colour themes: auto follows the browser (prefers-color-scheme); the header switches, a cookie keeps it.
+THEMES = ("auto", "light", "dark")
+THEME_COOKIE = "kb-theme"
+
+
+def create_app(ctx, token: str | None = None, allowed_hosts: set[str] | None = None, theme: str = "auto"):
     """The app for the store of CTX.  TOKEN: wanted from every client but trusted ones (None: no token).
-    ALLOWED_HOSTS: the names the Host header may give (None: any)."""
+    ALLOWED_HOSTS: the names the Host header may give (None: any).  THEME: the default colour theme."""
     import importlib
 
-    from flask import Flask, abort, g, redirect, render_template, request
+    from flask import Flask, abort, g, redirect, render_template, request, url_for
 
     why = available()
     if why:
         raise KBError(why)
     here = Path(__file__).parent
     app = Flask("kb.web", template_folder=str(here / "templates"), static_folder=str(here / "static"))
-    app.config.update(KB_CONTEXT=ctx, KB_TOKEN=token, KB_HOSTS=allowed_hosts,
+    if theme not in THEMES:
+        raise KBError(f"theme {theme!r}: one of {', '.join(THEMES)}")
+    app.config.update(KB_CONTEXT=ctx, KB_TOKEN=token, KB_HOSTS=allowed_hosts, KB_THEME=theme,
                       KB_CSRF=pysecrets.token_urlsafe(24), MAX_CONTENT_LENGTH=1024 * 1024)
     cookie = "kb-" + hashlib.sha256((token or "").encode()).hexdigest()[:10]
+    from . import caps
+    key = hashlib.sha256(b"kb web capabilities:" + token.encode()).digest() if token else pysecrets.token_bytes(32)
+    app.config["KB_CAP"] = key
+    app.wsgi_app = caps.Middleware(app.wsgi_app, key)
+
+    def cap(path: str) -> str:
+        return caps.url(key, path)
+    app.jinja_env.globals.update(
+        raw_url=lambda ident, sub="", **kw: cap(url_for("sources.raw", ident=ident, sub=sub, **kw)),
+        file_url=lambda ident, name, sub="", **kw: cap(url_for("files.rendition", ident=ident, name=name, sub=sub, **kw)))
 
     @app.before_request
     def guard():
@@ -90,6 +107,8 @@ def create_app(ctx, token: str | None = None, allowed_hosts: set[str] | None = N
             log.warning("kb web: refused a request for host %s", request.host)
             abort(400, f"unexpected Host header {request.host!r} (kb web --allow-host NAME accepts it)")
         want = app.config["KB_TOKEN"]
+        if request.environ.get("kb.cap"):          # a capability URL: reading one tree of files (kb.web.caps)
+            return None
         if want:
             given = request.args.get("token")
             if given is not None:
@@ -98,7 +117,8 @@ def create_app(ctx, token: str | None = None, allowed_hosts: set[str] | None = N
                 args = {k: v for k, v in request.args.items(multi=True) if k != "token"}
                 from urllib.parse import urlencode
                 resp = redirect(request.path + ("?" + urlencode(args) if args else ""))
-                resp.set_cookie(cookie, want, httponly=True, samesite="Strict")
+                # Lax, not Strict: a link out of a sandboxed page (an opaque origin) still reaches kb web
+                resp.set_cookie(cookie, want, httponly=True, samesite="Lax")
                 return resp
             bearer = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
             if not (hmac.compare_digest(request.cookies.get(cookie, ""), want)
@@ -121,7 +141,9 @@ def create_app(ctx, token: str | None = None, allowed_hosts: set[str] | None = N
             name = store().cfg.name
         except KBError:
             name = app.config["KB_CONTEXT"].name
-        return {"nav": NAV, "csrf": app.config["KB_CSRF"], "ctx": app.config["KB_CONTEXT"], "store_name": name}
+        theme = request.cookies.get(THEME_COOKIE)
+        return {"nav": NAV, "csrf": app.config["KB_CSRF"], "ctx": app.config["KB_CONTEXT"], "store_name": name,
+                "theme": theme if theme in THEMES else app.config["KB_THEME"], "themes": THEMES}
 
     @app.errorhandler(KBError)
     def kb_error(exc):
@@ -137,6 +159,14 @@ def create_app(ctx, token: str | None = None, allowed_hosts: set[str] | None = N
     from . import filters
     filters.install(app)
     return app
+
+
+def cap_url(path: str) -> str:
+    """PATH (in a tree of files) as a capability URL of this app (kb.web.caps)."""
+    from flask import current_app
+
+    from .caps import url
+    return url(current_app.config["KB_CAP"], path)
 
 
 def store():

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_assoc.html" import one %}
+{% block title %}{{ label }}: {{ rec.data.title or rec.id }}{% endblock %}
+{% block main %}
+<p class="crumbs"><a href="{{ url_for('pages.item', ident=rec.id) }}">{{ rec.data.title or rec.id }}</a> · <code>{{ rec.id }}</code></p>
+<h1>{{ label }} <span class="count">{{ items|length }}</span></h1>
+<p class="note">{{ "From" if direction == "out" else "To" }} {{ rec.data.title or rec.id }}.</p>
+<ul class="assoc">{% for it in items %}<li>{{ one(it) }}</li>{% endfor %}</ul>
+{% endblock %}

@@ -53,7 +53,27 @@ should be easy to extend.
    beside it. In the add-on's viewer, a web page is shown in a sandboxed
    frame with no scripts at all.
 
-6. **Show similar knowledge** is kb web's `/similar?url=`; the add-on opens
+6. **Capability URLs for trees of files** (added 2026-11-15). A sandboxed
+   page's origin is opaque, so the browser sends no token cookie with what
+   it loads. Files in a tree (a source's, `/item/SRC/raw/`; a rendition's
+   directory, `/item/ID/files/NAME/`) are linked as `/cap/SIG/...`, SIG an
+   HMAC of the tree's prefix with a key derived from the token: reading
+   that tree only. The token cookie is SameSite=Lax (not Strict), so a link
+   from such a page back to kb web keeps working; forms keep their CSRF
+   field. Mirrors' links to their own site (`/x`, `https://HOST/x`) are
+   pointed into the tree as HTML and CSS are served (`kb.trees.localize`),
+   the files untouched.
+
+7. **Associations both ways** (added 2026-11-15). An item's page lists its
+   links out and in, from the `refs` query table (typed links and
+   references, labelled from the item's side: `graph.label`) and from
+   people fields matched to person items (`graph.associations`).
+
+8. **Themes.** Light and dark colour tokens; automatic by
+   `prefers-color-scheme` unless the reader picks one (a cookie, the
+   header's switch), or `kb web --theme` sets the default.
+
+9. **Show similar knowledge** is kb web's `/similar?url=`; the add-on opens
    it in the viewer, or at kb web's address if one is set in its settings.
 
 ## Not done
