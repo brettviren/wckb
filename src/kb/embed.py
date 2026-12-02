@@ -5,7 +5,13 @@ same convention as orgface), configured in ``[embed]``: ``url``, ``model``,
 and optionally ``identity`` (the name its vectors are kept under; by default
 the model's), ``document_prefix`` and ``query_prefix`` (for models trained
 asymmetrically, such as nomic-embed-text: ``"search_document: "`` and
-``"search_query: "``), ``api_key``, ``batch`` and ``vectors`` (the file).
+``"search_query: "``), ``batch`` and ``vectors`` (the file).
+
+The API key, if the service needs one, is given as for ``[llm]``:
+``password_command`` (default ``pass show``) and ``password_name``, as in
+``pass show gov/bnl/brain/api/key``; or ``key_from``, a secret spec (see
+``kb.secrets``); or ``api_key``, the key itself (works, but keep it out of
+files).  The key is looked up only when a request is made.
 
 What is embedded is what is indexed: each row of the store's ``fts`` table, an
 item's head (title and summary) or a chunk of one of its text renditions.
@@ -38,6 +44,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from . import secrets
 from .errors import KBError
 from .items import Store
 
@@ -57,6 +64,15 @@ CREATE TABLE IF NOT EXISTS spaces (space INTEGER PRIMARY KEY, identity TEXT NOT 
 """
 
 
+def key_spec(c: dict):
+    """The API key of an ``[embed]`` config: a secret spec, the key itself, or None."""
+    if "password_command" in c or "password_name" in c:
+        return secrets.Spec("command", c.get("password_command") or "pass show", c.get("password_name"))
+    if "key_from" in c:
+        return secrets.parse(c["key_from"])
+    return c.get("api_key")
+
+
 class Embedder:
     def __init__(self, url: str, model: str, identity: str | None = None, api_key: str | None = None,
                  batch: int = 32, timeout: float = 120, document_prefix: str = "", query_prefix: str = ""):
@@ -74,7 +90,7 @@ class Embedder:
         c = kb.cfg.embed
         if not c or "url" not in c or "model" not in c:
             raise KBError("no embedding service: kb config set embed '{\"url\": ..., \"model\": ...}' (or [embed] in your config.toml)")
-        return cls(c["url"], c["model"], c.get("identity"), c.get("api_key"), int(c.get("batch", 32)),
+        return cls(c["url"], c["model"], c.get("identity"), key_spec(c), int(c.get("batch", 32)),
                    document_prefix=c.get("document_prefix", ""), query_prefix=c.get("query_prefix", ""))
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
@@ -93,6 +109,8 @@ class Embedder:
         body = json.dumps({"model": self.model, "input": texts}).encode()
         headers = {"Content-Type": "application/json"}
         if self.api_key:
+            if not isinstance(self.api_key, str):        # a secret spec: resolve it once, on first use
+                self.api_key = secrets.resolve(self.api_key)
             headers["Authorization"] = f"Bearer {self.api_key}"
         req = urllib.request.Request(f"{self.url}/v1/embeddings", data=body, headers=headers)
         try:
