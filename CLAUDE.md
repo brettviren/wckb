@@ -49,7 +49,8 @@ in scope.
   `push` (candidates, push, pull, obtain), `sync` (twins), `policy` (policy elements, enactment, autonomy), `hooks`
   (Claude Code hook entry points), `githooks` (git hooks for exchange repositories), `forge`
   (GitHub/Gitea/Forgejo/Gogs APIs), `secrets` (secret specs), `logs`
-  (logging), `indico` (Indico sites as DataLad datasets, by git-annex-remote-indico),
+  (logging), `indico` (Indico sites as DataLad datasets, by git-annex-remote-indico), `docdb` (DocDB
+  sites as DataLad datasets, by git-annex-remote-docdb; their documents as items, versions as supersessions),
   `sharing` (sources shared by the users of one computer), `metadata`
   (metadata found in what `kb add` adds: arXiv, PDF, EXIF), `ocr` (OCR engines), `opener`
   (`kb open`: an item's file in the desktop's application), `readability` (a web page's main content), `spider` (web documents: pages within a scope), `sections` (sections of a web page; `ID@anchor`),

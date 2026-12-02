@@ -207,7 +207,7 @@ artifact_grp = group("artifact", "Artifacts: technotes, demos and notebooks made
                      order=["list", "start", "adopt", "status", "run", "inputs", "finish", "steps"])
 asset_grp = group("asset", "Assets: abstract files and file sets, their versions, and the sources that supply them.")
 source_grp = group("source", "Data sources: the kinds kb knows, and the concrete sources (DataLad datasets ...) items use.",
-                   order=["list", "show", "add", "share", "clone", "link", "types"])
+                   order=["list", "show", "add", "update", "share", "clone", "link", "types"])
 kset_grp = group("kset", "Knowledge sets: selections of items, the unit of transfer.")
 edge_grp = group("edge", "Edges to neighbor stores (up, down, peer, twin), and what moved along them.",
                  order=["list", "add", "remove", "fetch", "candidates", "ledger"])
@@ -2331,14 +2331,18 @@ def source_add_cmd(c, targets, source_type, just_guess, name, title, summary, no
 
     The type is guessed from TARGETS unless --type says: datalad (a DataLad
     dataset), indico (an Indico site's dataset: a URL whose host has the
-    label 'indico', or such a dataset), git (a git repository without
-    DataLad), filesystem (a plain directory: only with --type filesystem).
-    Adding a source this store already describes gives it the new URLs and
-    paths instead.
+    label 'indico', or such a dataset), docdb (a DocDB site's dataset: the
+    URL of a page of the site, such as .../cgi-bin/sso/ListBy?topicid=30, or
+    such a dataset), git (a git repository without DataLad), filesystem (a
+    plain directory: only with --type filesystem). Adding a source this
+    store already describes gives it the new URLs and paths instead.
 
     From the URL of a category or event of an Indico site, kb makes the
     site's DataLad dataset (once) and ingests what the URL names into it
-    with git-annex-remote-indico, under datalad run.
+    with git-annex-remote-indico, under datalad run.  A DocDB URL (a
+    document, a topic and those below it, an event, an author, a search) is
+    ingested the same way, with git-annex-remote-docdb; each document it
+    finds becomes a document item (kb source update keeps them current).
 
     \b
       kb source add ~/data/tpc-calib                     # a DataLad dataset you have (its remotes are recorded)
@@ -2347,6 +2351,7 @@ def source_add_cmd(c, targets, source_type, just_guess, name, title, summary, no
       kb source add https://indico.bnl.gov/category/201/ -o since=2025-01-01   # the site's dataset, ingested
       kb source add --shared --target /srv/datalad/indico/bnl https://indico.bnl.gov/event/27078/   # as its owner
       kb source add --shared /srv/datalad/indico/bnl     # a shared clone of it, for you
+      kb source add 'https://docs.dunescience.org/cgi-bin/sso/ListBy?topicid=30' -o text=yes   # DocDB documents
       kb source add --type filesystem /eos/group/talks --name eos-talks   # a directory tree (never guessed)
       kb source add --just-guess https://example.org/x   # what kind of source is this?
     """
@@ -2373,6 +2378,27 @@ def source_add_cmd(c, targets, source_type, just_guess, name, title, summary, no
                       target=target, shared=shared, group=group, options=opts)
     click.echo(rec.id)
     ui.info(f"{rec.data['title']}: {rec.data['source_type']} source {rec.data['source_id']}")
+
+
+@command(source_grp, "update")
+@click.argument("refs", nargs=-1)
+@pass_ctx
+def source_update_cmd(c, refs):
+    """Bring sources up to date with the service they are made from (default: every one that can be).
+
+    For a DocDB source: each URL it was added with (its selections) is asked
+    of the site again, under datalad run; a document with a newer version,
+    or whose information changed, gets a new item that supersedes the old
+    one (keeping its tags and subjects); new documents get new items.  Only
+    documents that changed are fetched.
+
+    \b
+      kb source update                                   # every DocDB source
+      kb source update src-...                           # one
+    """
+    from . import sources
+    for rec, done in sources.update(c.kb, list(refs)):
+        click.echo(f"{rec.id}\t{done}")
 
 
 @command(source_grp, "share", no_args_is_help=True)
@@ -2430,7 +2456,7 @@ def source_show_cmd(c, ref, json_out):
         click.echo(f"  url    {u}")
     for p in r["paths"]:
         click.echo(f"  path   {p['host']}:{p['path']}")
-    hint = f"kb source clone {r['id']}" if r["type"] in ("datalad", "indico", "git") else "mount it, or set filesystems." + r["source_id"] + ".path"
+    hint = f"kb source clone {r['id']}" if r["type"] in ("datalad", "indico", "docdb", "git") else "mount it, or set filesystems." + r["source_id"] + ".path"
     click.echo(f"  here   {r['here'] or 'not on this machine (' + hint + ')'}")
     if r["same_as"]:
         click.echo(f"  same source as {', '.join(r['same_as'])} (one local copy serves them all)")

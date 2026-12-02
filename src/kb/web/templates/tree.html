@@ -5,6 +5,6 @@
 {% block main %}
 <p class="crumbs"><a href="{{ url_for('pages.item', ident=rec.id) }}">source {{ rec.data.source_type }}</a> · <code>{{ rec.id }}</code></p>
 <h1>Files of {{ rec.data.title or rec.id }}</h1>
-{{ listing(rec, t, rec.data.source_type in ("datalad", "indico")) }}
+{{ listing(rec, t, rec.data.source_type in ("datalad", "indico", "docdb")) }}
 <p class="note"><a href="{{ url_for('sources.tree', ident=rec.id, sub=t.rel, hidden=1) }}">Show hidden files</a> · in {{ t.root }}</p>
 {% endblock %}

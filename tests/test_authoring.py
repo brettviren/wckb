@@ -108,9 +108,14 @@ def test_add_refuses_duplicate_identifier(kb, tmp_path):
     f.write_text("paper")
     fields = {"title": "P", "summary": "S", "doctype": "paper", "date": "2026", "creators": ["A"],
               "identifiers": {"arxiv": "2601.00001"}}
-    authoring.add(kb, "document", [str(f)], fields)
+    first = authoring.add(kb, "document", [str(f)], fields)
     with pytest.raises(KBError, match="already in this store"):
         authoring.add(kb, "document", [str(f)], fields)
+    f.write_text("paper, version two")            # a new version may keep the identifier of the one it replaces
+    second = authoring.add(kb, "document", [str(f)], {**fields, "supersedes": [first.id]})
+    assert second.data["supersedes"] == [first.id] and not kb.is_current(first.id)
+    with pytest.raises(KBError, match=f"already in this store as {second.id} "):
+        authoring.add(kb, "document", [str(f)], {**fields, "supersedes": [first.id]})
 
 
 def test_add_several_files(kb, tmp_path):

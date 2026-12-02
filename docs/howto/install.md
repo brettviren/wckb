@@ -4,8 +4,8 @@ runtime support with:
 
 ``` example
 $ uv tool install \
-    --with-executables-from git-annex,git-annex-remote-indico \
-    'git+https://github.com/brettviren/wckb[pdf,pptx,root,indico,llm]'
+    --with-executables-from git-annex,git-annex-remote-indico,git-annex-remote-docdb \
+    'git+https://github.com/brettviren/wckb[pdf,pptx,root,indico,docdb,llm]'
 ```
 
 What the extras add:
@@ -14,8 +14,13 @@ What the extras add:
     that need a Python library (PDF, slides, ROOT files).
 -   `indico`{.verbatim}:
     [git-annex-remote-indico](https://github.com/brettviren/git-annex-remote-indico),
-    so Indico sites can be held as DataLad datasets. Leave it out if you
-    don\'t use Indico.
+    so Indico sites can be held as DataLad datasets (see
+    [indico](indico.md)). Leave it out if you don\'t use Indico.
+-   `docdb`{.verbatim}:
+    [git-annex-remote-docdb](https://github.com/brettviren/git-annex-remote-docdb),
+    so DocDB sites (docs.dunescience.org \...) can be held as DataLad
+    datasets (see [docdb](docdb.md)). Leave it out if you don\'t use
+    DocDB.
 -   `llm`{.verbatim}: simonw\'s [llm](https://llm.datasette.io) and
     llm-anthropic, for `kb llm ask`{.verbatim} and `kb llm do`{.verbatim}
     (see [llm](llm.md)). Leave it out if you don\'t want kb to call an LLM.
@@ -28,11 +33,13 @@ DOCX, LaTeX \...), `tesseract`{.verbatim} (OCR) and
 each web page added, the rendition `page`{.verbatim}; install it with
 `cargo install monolith`{.verbatim} or your package manager).
 
-`git-annex`{.verbatim} and `git-annex-remote-indico`{.verbatim} are
-named explicitly so their commands are found in `$PATH`{.verbatim}. The
-latter is needed to use an Indico site as a source for knowledge
-material.
-
+`git-annex`{.verbatim}, `git-annex-remote-indico`{.verbatim} and
+`git-annex-remote-docdb`{.verbatim} are named explicitly so their
+commands are found in `$PATH`{.verbatim}. The remotes are needed to use
+an Indico or DocDB site as a source for knowledge material: git-annex
+runs `git-annex-remote-indico`{.verbatim} or
+`git-annex-remote-docdb`{.verbatim} to download a site\'s files, and kb
+runs `git indico`{.verbatim} or `git docdb`{.verbatim} to ingest.
 Note, you need a new enough `git-annex`{.verbatim}. DataLad needs at
 least 10.20230126, and `kb`{.verbatim} asks for 10.20250605 or newer.
 The older version provided by Debian 13 is not sufficient. If you have

@@ -29,7 +29,7 @@
 
   {% if rec.kind == "source" %}
     <h2>Files</h2>
-    {% if tree %}{{ listing(rec, tree, rec.data.source_type in ("datalad", "indico")) }}
+    {% if tree %}{{ listing(rec, tree, rec.data.source_type in ("datalad", "indico", "docdb")) }}
     {% else %}<p class="note">{{ tree_error }}</p>{% endif %}
     {% if dataset.log %}
     <h2>History</h2>
@@ -52,14 +52,14 @@
   </ul>
   {% endif %}
   {% if rec.kind == "source" %}
-  <h2>{{ "Dataset" if rec.data.source_type in ("datalad", "indico") else "Source" }}</h2>
+  <h2>{{ "Dataset" if rec.data.source_type in ("datalad", "indico", "docdb") else "Source" }}</h2>
   {{ source_facts(dataset) }}
   {% if dataset.remotes %}<h2>Siblings</h2>
   <ul class="facets">{% for r in dataset.remotes %}<li><span>{{ r.name }}</span> <span class="meta">{{ r.url }}</span></li>{% endfor %}</ul>{% endif %}
   {% if dataset.subdatasets %}<h2>Subdatasets</h2>
   <ul class="assoc">{% for d in dataset.subdatasets %}<li><a href="{{ url_for('sources.tree', ident=rec.id, sub=d.path) }}">{{ d.path }}</a>{% if d.url %}<div class="meta">{{ d.url }}</div>{% endif %}</li>{% endfor %}</ul>{% endif %}
   {% if dataset.tags %}<h2>Tags</h2><p class="tags">{% for t in dataset.tags %}<code>{{ t }}</code> {% endfor %}</p>{% endif %}
-  {% if rec.data.source_type in ("datalad", "indico") %}<h2>With DataLad</h2>
+  {% if rec.data.source_type in ("datalad", "indico", "docdb") %}<h2>With DataLad</h2>
   <pre class="text cmd">{% if dataset.urls %}datalad clone {{ dataset.urls[0] }}
 {% endif %}kb source clone {{ rec.id }}{% if dataset.here %}
 cd {{ dataset.here }} &amp;&amp; datalad get PATH{% endif %}</pre>{% endif %}

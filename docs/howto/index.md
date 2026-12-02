@@ -4,7 +4,7 @@ Read these in order if you are new; later on, go straight to the task you need. 
 
 | guide | for |
 |---|---|
-| [install](install.md) | install `kb` with uv, with its optional extras, a modern git-annex and the Indico remote |
+| [install](install.md) | install `kb` with uv, with its optional extras, a modern git-annex and the Indico and DocDB remotes |
 | [getting-started](getting-started.md) | install `kb`, create stores, configure your machine |
 | [contexts](contexts.md) | which store a command uses (store contexts), config files, logs |
 | [health](health.md) | `kb status` and `kb doctor`: what needs attention, and fixing common problems |
@@ -25,6 +25,8 @@ Read these in order if you are new; later on, go straight to the task you need. 
 | [stores-and-promotion](stores-and-promotion.md) | scopes and edges; reading across stores; knowledge sets; push, pull, obtain; twins; snapshots |
 | [review](review.md) | reviewing incoming knowledge: bundles, the inbox, rendering, human and LLM review |
 | [datalad](datalad.md) | DataLad datasets: source items, adding files by reference, clones, assets from tags |
+| [indico](indico.md) | Indico sites (indico.bnl.gov ...): tokens, taking categories and events, downloading talks' files to add and search them |
+| [docdb](docdb.md) | DocDB sites (docs.dunescience.org): signing in, taking topics and documents as items, versions, text of files |
 | [storage](storage.md) | where content lives, content stores, network filesystems, snapshots and backups |
 | [web](web.md) | `kb web`: search, browse and read a store in a web browser, add pages; over TCP, a Unix socket or the add-on |
 | [browser](browser.md) | add web pages from Firefox (the wckb-connector add-on); the store here or on another computer by SSH |

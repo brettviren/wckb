@@ -434,6 +434,12 @@ class Store:
                 self._index(rec, fetch)
         return len(self.items)
 
+    def reindex_item(self, ident: str, fetch: bool = False) -> None:
+        """Rebuild one item's query tables; with FETCH, its text not on this machine is fetched first."""
+        self._writable()
+        with self.tx():
+            self._index(self.items[ident], fetch)
+
     def write_new(self, data: dict, approved: str | None = None) -> Item:
         if data["id"] in self.items:
             raise KBError(f"item {data['id']} already exists")

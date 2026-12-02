@@ -78,13 +78,22 @@ Status:
   be kept by whoever watches: git-annex-remote-indico (DS2) records each
   re-ingest as a new key at the same path, i.e. a commit.
 
-**V2. DocDB access.** *(open)*
+**V2. DocDB access.** *(answered 2026-12-02; follow-ups in DS7)*
 - DocDB documents have versions, each with its own file set
-  (`ShowDocument?docid=N&version=V`). Which interface is reachable from our
-  machines (XML export, HTML scraping), and with what authentication (kb
-  secrets)?
-- Versioning there would be `native`, with labels the DocDB version
-  numbers.
+  (`ShowDocument?docid=N&version=V`).
+- Answered: DocDB's `ShowDocument` and `Search` answer in XML with
+  `outformat=xml` (DocDB's `XMLOutput.pm`): a version's full record, and a
+  search's documents each with its latest version and that version's
+  date. Only the tree of topics is HTML (`ListTopics`). Files have no
+  checksum or size there. Authentication is whatever the site puts in
+  front: at docs.dunescience.org `cgi-bin/sso` is mod_auth_mellon with
+  Fermilab's identity provider (SAML; a chooser, then a services username
+  and password), behind Cloudflare. git-annex-remote-docdb does that walk,
+  with the password from git config (`docdb.passwordcommand`, pass style),
+  not `kb.secrets`.
+- Versioning: kb items follow DocDB versions by supersession (DS7); as an
+  asset source it would be `native`, with labels the version numbers
+  (not built).
 
 **V3. What is "latest"?** *(exploring)*
 - Today: the last version *registered*. With labels from several sources
@@ -540,7 +549,8 @@ Status:
 **DS0. Two source interfaces.** *(exploring)*
 - Rendition locations (`kb.locations`: db, cas, url, local, asset, datalad,
   source) resolve one file by hash.
-- Asset sources (`kb.assets`: kb, fs, url, datalad; planned indico, docdb)
+- Asset sources (`kb.assets`: kb, fs, url, datalad; planned indico, docdb; DocDB documents are
+  items through the `docdb` source type, DS7)
   enumerate versions of files and file sets.
 - DataLad is both (decisions/0003): a `datalad` location for one committed
   file (by annex key), an asset source for versioned material. Should
@@ -580,6 +590,36 @@ Status:
   dataset's history (DataLad tags or commits, V9).
   `git indico ingest` prints "staged; commit with git commit, or datalad
   save" even under `datalad run`, which commits; should it know?
+
+**DS7. DocDB.** *(built 2026-12-02; follow-ups open)*
+- Built: `git-annex-remote-docdb` (~/dev/git-annex-remote-docdb), like the
+  Indico one: `git docdb ingest URL` (a document, topic and those below
+  it, event, author, type, search) into `HOST/doc/N/document.json` and
+  `HOST/doc/N/vV/FILE`; files registered as (V)URL keys, or downloaded;
+  `selections.json` and `git docdb update`. Sign-in ways: none, basic,
+  `fnal-services` (a SAML form walk; other providers are entries in
+  `auth.SSO`), and `cookies` from a browser for what a program can't do
+  (a captcha, Cloudflare's check, a second factor), which are detected
+  and reported.
+- Built: kb's source type `docdb`. Unlike `indico`, it makes items: each
+  document a selection finds is a `document` with a `docdb` field, a
+  metadata rendition (indexed) and its files as `datalad` originals;
+  `-o text=yes` gets them and extracts their text (adding a selection
+  again with it extracts the text of documents taken before without it). A
+  newer version, or an edit of a version (its date changes), supersedes
+  the item, keeping tags, subjects, related items and status.
+- Answered: git-annex-remote-docdb is published and is the extra `docdb`,
+  like `indico`.
+- Open: should `indico` make items the same way (events and
+  contributions as documents)? Today a talk's file is a document only by
+  `datalad get` and `kb add PATH` with its metadata given by hand or by an
+  LLM from `event.json` (how-to indico), and a re-uploaded file is a
+  `kb add --supersedes` by hand. Should DocDB topics map to subjects (a
+  `docdb/...` subject per topic path), or stay in `docdb.topics`? Should
+  the browser connector hand the remote a browser's cookies (the
+  `cookies` way) instead of a cookies.txt file?
+  A document whose latest version is not readable by the user is listed by
+  DocDB's search at the last version they may read; is that enough?
 
 **DS6. Sharing sources on one computer.** *(exploring)*
 - Answered: one dataset for several users is a shared dataset with users'

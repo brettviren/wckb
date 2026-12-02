@@ -397,11 +397,11 @@ def _datalad_location(kb, src: Path, required: bool) -> dict | None:
 
 def dataset_location(kb, root: Path, rel: str, tf=None) -> dict:
     """The datalad location of the committed file REL of the dataset at ROOT (its source item made if needed)."""
-    from . import datasets, indico
+    from . import datasets
     tf = tf or datasets.tracked(root, rel)
     if tf is None:
         raise KBError(f"{rel} is not committed (or has changed) in the dataset at {root}")
-    srcitem = datasets.ensure_source(kb, root, "indico" if indico.sites(root) else "datalad")
+    srcitem = datasets.ensure_source(kb, root, datasets.annex_kind(root))
     loc = {"type": "datalad", "source": srcitem.id, "path": rel}
     if tf.key:
         loc["key"] = tf.key

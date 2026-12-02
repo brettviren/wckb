@@ -43,7 +43,8 @@ def source_root(kb: Store, rec: Item) -> Path | None:
 
 
 def is_dataset(rec: Item) -> bool:
-    return rec.data.get("source_type") in ("datalad", "indico")
+    from .datasets import ANNEX_TYPES
+    return rec.data.get("source_type") in ANNEX_TYPES
 
 
 def within(root: Path, rel: str) -> Path:

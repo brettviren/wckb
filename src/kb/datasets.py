@@ -50,10 +50,11 @@ from .items import Item, Store
 
 SOURCE_TYPE = "datalad"
 #: Source types that are DataLad datasets (git + git-annex), identified by dataset ID: ``indico`` is a
-#: dataset filled from an Indico site (see kb.indico).
-ANNEX_TYPES = ("datalad", "indico")
+#: dataset filled from an Indico site (see kb.indico), ``docdb`` one filled from a DocDB site (kb.docdb).
+ANNEX_TYPES = ("datalad", "indico", "docdb")
 REPO_TYPES = ANNEX_TYPES + ("git",)
-LABEL = {"datalad": "DataLad dataset", "indico": "DataLad dataset of an Indico site", "git": "git repository"}
+LABEL = {"datalad": "DataLad dataset", "indico": "DataLad dataset of an Indico site",
+         "docdb": "DataLad dataset of a DocDB site", "git": "git repository"}
 INSTALL = "git-annex (apt install git-annex), and kb's own dependencies (DataLad: uv sync, or reinstall kb)"
 
 # Set by the CLI when a person can be asked where a new clone goes: (source item, suggestion) -> path or None.
@@ -361,10 +362,29 @@ def ensure_source(kb: Store, root: Path, kind: str = SOURCE_TYPE) -> Item:
     if have:
         return have[0]
     extra = None
+    if kind in ("indico", "docdb"):
+        found = service_sites(root, kind)
+        extra = {"service": found[0]} if found else None
+    return describe(kb, [str(root)], kind=kind, extra=extra)
+
+
+def service_sites(root: Path, kind: str) -> list[str]:
+    """The sites of the web service KIND (indico, docdb) whose special remotes the dataset at ROOT has."""
     if kind == "indico":
         from .indico import sites
-        extra = {"service": sites(root)[0]} if sites(root) else None
-    return describe(kb, [str(root)], kind=kind, extra=extra)
+    elif kind == "docdb":
+        from .docdb import sites
+    else:
+        return []
+    return sites(root)
+
+
+def annex_kind(root: Path) -> str:
+    """The source type of the dataset at ROOT: indico or docdb if it has such a site's remote, else datalad."""
+    for kind in ("indico", "docdb"):
+        if service_sites(root, kind):
+            return kind
+    return SOURCE_TYPE
 
 
 # -- local clones -------------------------------------------------------------------------
@@ -551,9 +571,15 @@ def ls(root: Path, rev: str = "HEAD", path: str = "") -> list[TreeFile]:
         if mode == "120000":
             t = targets.get(blob, "")
             if "annex/objects/" in t:
-                key = t.rsplit("/", 1)[-1]
+                key = key_of_file(t.rsplit("/", 1)[-1])
         files.append(TreeFile(rel, blob, key))
     return files
+
+
+def key_of_file(name: str) -> str:
+    """The git-annex key whose file in .git/annex/objects is NAME: git-annex escapes '&', '%', ':' and '/'
+    in keys there (URL keys have them all), as '&a', '&s', '&c' and '%'."""
+    return name.replace("%", "/").replace("&c", ":").replace("&s", "%").replace("&a", "&")
 
 
 def _cat_batch(root: Path, blobs: list[str]) -> dict[str, str]:

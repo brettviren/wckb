@@ -179,6 +179,11 @@
           "description": "event/<id> or event/<id>/contribution/<id>",
           "type": "string"
         },
+        "docdb": {
+          "description": "DocDB's name of a document, without the version: PROJECT-doc-NUMBER (DUNE-doc-12345).",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+-doc-\\d+$"
+        },
         "cds": {
           "type": "string"
         },

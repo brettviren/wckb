@@ -60,6 +60,14 @@ def test_adding_a_committed_file_keeps_it_in_the_dataset(kb, origin):
     assert _doc(kb, origin / "talks" / "noise" / "notes.txt").rendition("original")["locations"][0]["source"] == src.id
 
 
+def test_an_annexed_file_not_got_says_to_get_it(kb, origin, tmp_path):
+    import datalad.api as dl
+    clone = tmp_path / "clone"
+    dl.clone(source=str(origin), path=str(clone), result_renderer="disabled")
+    with pytest.raises(KBError, match="content is not here; datalad get"):
+        _doc(kb, clone / "talks" / "noise" / "slides.txt")
+
+
 def test_uncommitted_files_are_placed_as_before(kb, origin):
     _write(origin / "draft.txt", "not saved yet\n")
     rec = _doc(kb, origin / "draft.txt")

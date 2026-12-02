@@ -1,6 +1,6 @@
 # Item schema reference
 
-Generated from the JSON Schemas in `src/kb/schemas/v1/` (revision 1.12) by
+Generated from the JSON Schemas in `src/kb/schemas/v1/` (revision 1.13) by
 `kb item schema --markdown`; a test keeps this file in sync. `kb item schema KIND` prints
 the schema itself, which is authoritative.
 
@@ -60,6 +60,7 @@ A paper, preprint, technote, presentation, thesis, minutes or similar. The origi
 | `event` |  | object |  |
 | `venue` |  | string | Journal, conference or series. |
 | `version` |  | string |  |
+| `docdb` |  | object | For a document taken from a DocDB site (a docdb source): which document and version it is there, and where it is in the site's taxonomy (topics, events, type), as DocDB gives them. A new version, or a change to a version's information, makes a new item that supersedes this one. |
 
 Also required here: `creators`.
 
@@ -206,9 +207,10 @@ One concrete data source that renditions and asset bindings refer to, such as a 
 
 | field | required | type | description |
 |---|---|---|---|
-| `source_type` | yes | `datalad` \| `git` \| `filesystem` \| `indico` | The kind of source (kb source types lists them). |
-| `service` |  | string | For a source kb fills from a web service: the service's URL (for indico, the Indico site, such as https://indico.bnl.gov). |
-| `source_id` | yes | string | The source's own global identity: for DataLad, the dataset ID (a UUID), or git:<first commit> for a dataset without one; for a git repository, git:<first commit>; for a filesystem, its root name (as in filesystems.NAME and fs bindings); for indico (a DataLad dataset filled from an Indico site), the dataset ID. |
+| `source_type` | yes | `datalad` \| `git` \| `filesystem` \| `indico` \| `docdb` | The kind of source (kb source types lists them). |
+| `service` |  | string | For a source kb fills from a web service: the service's URL (for indico, the Indico site, such as https://indico.bnl.gov; for docdb, the DocDB site's scripts, such as https://docs.dunescience.org/cgi-bin/sso). |
+| `selections` |  | list of object | For a docdb source: what this store takes from the site, as URLs of the site's pages (a document, topic, event, author, search ...) with the options they were added with. kb source update asks each again. |
+| `source_id` | yes | string | The source's own global identity: for DataLad, the dataset ID (a UUID), or git:<first commit> for a dataset without one; for a git repository, git:<first commit>; for a filesystem, its root name (as in filesystems.NAME and fs bindings); for indico and docdb (DataLad datasets filled from an Indico or DocDB site), the dataset ID. |
 | `urls` |  | list of string | Where it can be cloned or fetched from (for DataLad: anything datalad clone accepts: https, ssh, ria+...). |
 | `paths` |  | list of object | Local file trees holding it, by host (a shared filesystem path is usable by everyone on that host). |
 
@@ -271,6 +273,7 @@ External identifiers. Known keys are listed; others are allowed.
 | `arxiv` |  | string |  |
 | `inspire` |  | string |  |
 | `indico` |  | string | event/<id> or event/<id>/contribution/<id> |
+| `docdb` |  | string | DocDB's name of a document, without the version: PROJECT-doc-NUMBER (DUNE-doc-12345). |
 | `cds` |  | string |  |
 | `url` |  | url |  |
 

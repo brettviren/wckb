@@ -1389,17 +1389,20 @@ Options:
   -h, --help  Show this message and exit.
 
 Commands:
-  list   Source items in this store (DataLad datasets ...), and whether each is on this machine.
-  show   One source: its identity, where it can be had from, its clone here, and the items using it.
-  add    Describe a source (local paths and/or URLs naming it) as a source item, so items can refer
-         to it.
-  share  Share a source directory among the users of this computer (or stop, with --unshare).
-  clone  Make sure this machine has a clone of source REF (content is still fetched only when
-         needed).
-  link   Tell kb that PATH is a clone of source REF (checked by dataset ID); every store of yours
-         will use it.
-  types  Kinds of data source: source items (what kb source add makes), location sources (where a
-         rendition's bytes are) and asset sources (what bindings use).
+  list    Source items in this store (DataLad datasets ...), and whether each is on this machine.
+  show    One source: its identity, where it can be had from, its clone here, and the items using
+          it.
+  add     Describe a source (local paths and/or URLs naming it) as a source item, so items can refer
+          to it.
+  update  Bring sources up to date with the service they are made from (default: every one that can
+          be).
+  share   Share a source directory among the users of this computer (or stop, with --unshare).
+  clone   Make sure this machine has a clone of source REF (content is still fetched only when
+          needed).
+  link    Tell kb that PATH is a clone of source REF (checked by dataset ID); every store of yours
+          will use it.
+  types   Kinds of data source: source items (what kb source add makes), location sources (where a
+          rendition's bytes are) and asset sources (what bindings use).
 ```
 
 ## kb source list
@@ -1434,12 +1437,17 @@ Usage: kb source add [OPTIONS] TARGETS...
   Describe a source (local paths and/or URLs naming it) as a source item, so items can refer to it.
 
   The type is guessed from TARGETS unless --type says: datalad (a DataLad dataset), indico (an
-  Indico site's dataset: a URL whose host has the label 'indico', or such a dataset), git (a git
-  repository without DataLad), filesystem (a plain directory: only with --type filesystem). Adding a
-  source this store already describes gives it the new URLs and paths instead.
+  Indico site's dataset: a URL whose host has the label 'indico', or such a dataset), docdb (a DocDB
+  site's dataset: the URL of a page of the site, such as .../cgi-bin/sso/ListBy?topicid=30, or such
+  a dataset), git (a git repository without DataLad), filesystem (a plain directory: only with
+  --type filesystem). Adding a source this store already describes gives it the new URLs and paths
+  instead.
 
   From the URL of a category or event of an Indico site, kb makes the site's DataLad dataset (once)
-  and ingests what the URL names into it with git-annex-remote-indico, under datalad run.
+  and ingests what the URL names into it with git-annex-remote-indico, under datalad run.  A DocDB
+  URL (a document, a topic and those below it, an event, an author, a search) is ingested the same
+  way, with git-annex-remote-docdb; each document it finds becomes a document item (kb source update
+  keeps them current).
 
     kb source add ~/data/tpc-calib                     # a DataLad dataset you have (its remotes are recorded)
     kb source add ~/data/tpc-calib https://github.com/org/tpc-calib.git   # a clone and where it is shared
@@ -1447,6 +1455,7 @@ Usage: kb source add [OPTIONS] TARGETS...
     kb source add https://indico.bnl.gov/category/201/ -o since=2025-01-01   # the site's dataset, ingested
     kb source add --shared --target /srv/datalad/indico/bnl https://indico.bnl.gov/event/27078/   # as its owner
     kb source add --shared /srv/datalad/indico/bnl     # a shared clone of it, for you
+    kb source add 'https://docs.dunescience.org/cgi-bin/sso/ListBy?topicid=30' -o text=yes   # DocDB documents
     kb source add --type filesystem /eos/group/talks --name eos-talks   # a directory tree (never guessed)
     kb source add --just-guess https://example.org/x   # what kind of source is this?
 
@@ -1468,6 +1477,25 @@ Options:
   -o, --option KEY=VALUE  An option of the source type (kb source types lists them), e.g. -o
                           since=2025-01-01.
   -h, --help              Show this message and exit.
+```
+
+## kb source update
+
+```
+Usage: kb source update [OPTIONS] [REFS]...
+
+  Bring sources up to date with the service they are made from (default: every one that can be).
+
+  For a DocDB source: each URL it was added with (its selections) is asked of the site again, under
+  datalad run; a document with a newer version, or whose information changed, gets a new item that
+  supersedes the old one (keeping its tags and subjects); new documents get new items.  Only
+  documents that changed are fetched.
+
+    kb source update                                   # every DocDB source
+    kb source update src-...                           # one
+
+Options:
+  -h, --help  Show this message and exit.
 ```
 
 ## kb source share

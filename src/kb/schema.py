@@ -18,7 +18,7 @@ from .errors import KBError
 from .ids import KINDS
 
 MAJOR = 1
-REVISION = "1.12"
+REVISION = "1.13"
 BASE_URI = "https://schemas.kb.invalid/v%d/"
 
 

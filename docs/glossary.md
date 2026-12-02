@@ -420,13 +420,39 @@ to be right; please fix the other place.
   for a dataset without one, accepted with a warning), `git` (a git
   repository without DataLad or git-annex; identity: `git:<first commit>`)
   `filesystem` (a named directory tree; identity: its name; never
-  guessed, only with `--type filesystem`) and `indico` (a DataLad dataset
+  guessed, only with `--type filesystem`), `indico` (a DataLad dataset
   filled from an Indico site by git-annex-remote-indico; identity: the
-  dataset ID; `service`: the site's URL). A type may *make* its source from
-  a URL (`--target` says where); `-o KEY=VALUE` gives a type its own options.
-  `kb source add` guesses a target's source type (or takes `--type`).
-  *Code:* kind `source`, `kb.sources` (types, `guess`, `add`),
-  `kb.datasets`, `kb source list|show|add`.
+  dataset ID; `service`: the site's URL) and `docdb` (the same for a
+  DocDB site, by git-annex-remote-docdb; also `selections`, and its
+  documents become items: see **DocDB source**). A type may *make* its
+  source from a URL (`--target` says where); `-o KEY=VALUE` gives a type
+  its own options. `kb source add` guesses a target's source type (or
+  takes `--type`); `kb source update` brings a source up to date with the
+  service it is made from.
+  *Code:* kind `source`, `kb.sources` (types, `guess`, `add`, `update`;
+  `ServiceType` for the types made from a web service), `kb.datasets`,
+  `kb source list|show|add|update`.
+
+**DocDB source**
+: A source item of type `docdb`: the DataLad dataset of one DocDB site
+  (a site of [DocDB](https://github.com/ericvaandering/DocDB), such as
+  docs.dunescience.org), filled by `git docdb ingest` under `datalad run`.
+  The *site* is named by the URL of its scripts
+  (`https://docs.dunescience.org/cgi-bin/sso`). Each DocDB *document*
+  (`DUNE-doc-12345`) has numbered *versions*, each with its own files; the
+  dataset keeps every version seen (`HOST/doc/N/vV/`).
+  *Code:* `kb.docdb`, `DocdbType`.
+
+**selection (DocDB)**
+: A URL of a DocDB site's page saying which documents a store takes: a
+  document, a topic (and those below it), an event, an author, a document
+  type, a search. Kept in the source item's `selections`, with the options
+  it was added with; `kb source update` asks each again. Each document a
+  selection finds is a `document` item with a `docdb` field (topics with
+  their paths, events, type, keywords, groups, version) and the
+  identifier `docdb`; a newer version (or an edit of a version's
+  information, which changes its date) makes a new item that supersedes
+  the old one. *Code:* `kb.docdb.import_selections`, `update`.
 
 **local copy / clone**
 : Where a source is on this machine: a DataLad clone, downloaded URL

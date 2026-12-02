@@ -114,8 +114,9 @@ Rendering next steps (TUI, web, thumbnails) are in [rendering.md](rendering.md),
 and data sources (DataLad, Indico) in questions DS1–DS4. The next sources
 are asset sources ([decision 0002](decisions/0002-assets-and-versions.md)):
 DataLad is done ([decision 0003](decisions/0003-datalad-sources.md)); Indico
-and DocDB follow once questions V1 and V2 are answered, as source items
-like DataLad datasets.
+and DocDB are source items like DataLad datasets, made by their own
+git-annex special remotes (questions DS2, DS7); DocDB documents also
+become items.
 
 Planned, in rough priority order. Open design questions are tracked in
 [questions.md](questions.md):

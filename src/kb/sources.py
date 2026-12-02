@@ -7,8 +7,10 @@ that happens.  Several targets may name one source: for a DataLad dataset,
 a local clone and the remote URL it is shared from.
 
 A type may also *make* its source: given the URL of a service (an Indico
-site), ``indico`` makes a DataLad dataset and fills it.  ``--target`` says
-where a source made from a URL goes.
+or DocDB site), ``indico`` and ``docdb`` make a DataLad dataset and fill it.
+``--target`` says where a source made from a URL goes.  ``docdb`` also makes
+an item of each document it takes, and ``kb source update`` brings them up
+to date (see :mod:`kb.docdb`).
 
 **Sharing** (the users of one computer; see :mod:`kb.sharing`).  With
 ``--shared``, a source made from a URL is made as its *owner* would: shared
@@ -91,11 +93,13 @@ class DataladType(SourceType):
     name, label = "datalad", "a DataLad dataset: a local clone, a URL it can be cloned from, or both"
 
     def recognize(self, target, asked=False):
-        from . import datasets, indico
+        from . import datasets
         m = Match(*datasets.recognize(target))
         p = Path(target).expanduser()
-        if m.ok and p.is_dir() and indico.sites(p) and not asked:
-            return Match(False, f"a DataLad dataset of an Indico site ({', '.join(indico.sites(p))}): type indico")
+        kind = datasets.annex_kind(p) if m.ok and p.is_dir() else self.name
+        if kind != self.name and not asked:
+            return Match(False, f"a {datasets.LABEL[kind]} ({', '.join(datasets.service_sites(p, kind))}): "
+                                f"type {kind}")
         if m.ok and p.is_dir() and datasets.dataset_id(p) is None:
             m.warning = datasets.NO_ID_WARNING
         return m
@@ -201,68 +205,83 @@ class DataladType(SourceType):
         from . import datasets
         return datasets.locate(kb, rec)
 
+    def update(self, kb: Store, rec: Item) -> str:
+        """Bring the source up to date with what it is made from: what was done, for people."""
+        raise KBError(f"{rec.id} is a {self.name} source: kb source update is for sources kb fills from a web "
+                      "service (docdb); update a dataset with datalad update")
 
-class IndicoType(DataladType):
-    """The DataLad dataset of an Indico site, made and filled by git-annex-remote-indico (see kb.indico)."""
-    name = "indico"
-    label = ("the DataLad dataset of an Indico site: the URL of a site, category or event (ingested into the "
-             "site's dataset, made if needed), or such a dataset")
 
-    @property
-    def options(self):
-        from .indico import OPTIONS
-        return OPTIONS
+class ServiceType(DataladType):
+    """The DataLad dataset of one site of a web service, made and filled by the service's git-annex special
+    remote package; the logic module (kb.indico, kb.docdb) knows the service's URLs and runs the ingest."""
+    #: The logic module's name, and the service's name for people.
+    module, service = "", ""
+    #: Why a URL is not taken for one of the service's, unless the type is asked for.
+    not_url = ""
+
+    def _mod(self):
+        import importlib
+        return importlib.import_module(f"kb.{self.module}")
 
     def recognize(self, target, asked=False):
-        from . import datasets, indico
+        from . import datasets
+        m = self._mod()
         p = Path(target).expanduser()
         if p.exists():
-            m = Match(*datasets.recognize(target))
-            if not m.ok:
-                return m
-            found = indico.sites(p)
-            return (Match(True, f"a DataLad dataset of the Indico site {', '.join(found)}") if found
-                    else Match(False, "a DataLad dataset without an Indico remote"))
-        if indico.looks_like(target):
-            return Match(True, f"a URL of the Indico site {indico.site(target)}")
-        if asked and indico.is_url(target):
-            return Match(True, f"a URL, taken for one of the Indico site {indico.site(target)} (--type indico)")
-        return Match(False, "not an Indico URL (no host label 'indico'; --type indico says it is one)"
-                     if indico.is_url(target) else "no such path, and not a URL")
+            found = Match(*datasets.recognize(target))
+            if not found.ok:
+                return found
+            sites = m.sites(p)
+            return (Match(True, f"a DataLad dataset of the {self.service} site {', '.join(sites)}") if sites
+                    else Match(False, f"a DataLad dataset without a{'n' if self.service[0] in 'AEIOU' else ''} "
+                                      f"{self.service} remote"))
+        if m.looks_like(target):
+            return Match(True, f"a URL of the {self.service} site {m.site(target)}")
+        if asked and m.is_url(target):
+            return Match(True, f"a URL, taken for one of the {self.service} site {m.site(target)} "
+                               f"(--type {self.name})")
+        return Match(False, f"{self.not_url}; --type {self.name} says it is one" if m.is_url(target)
+                     else "no such path, and not a URL")
 
     def add(self, kb, targets, how):
-        from . import indico
         urls = [t for t in targets if not Path(t).expanduser().exists()]
         if not urls:
             return super().add(kb, targets, how)
+        rec, _root = self._ingest(kb, targets, urls, how)
+        return rec
+
+    def _ingest(self, kb, targets, urls, how) -> tuple[Item, Path]:
+        """Ingest the URLS (all TARGETS must be) into the site's dataset: its source item, and where it is."""
+        from . import datasets
+        m = self._mod()
         if len(urls) < len(targets):
-            raise KBError("give either Indico URLs or a dataset of one, not both")
-        bad = [u for u in urls if not indico.is_url(u)]
+            raise KBError(f"give either {self.service} URLs or a dataset of one, not both")
+        bad = [u for u in urls if not m.is_url(u)]
         if bad:
             raise KBError(f"not URLs: {', '.join(bad)}")
-        bases = {indico.site(u) for u in urls}
+        bases = {m.site(u) for u in urls}
         if len(bases) > 1:
-            raise KBError(f"one Indico site at a time: {', '.join(sorted(bases))}")
+            raise KBError(f"one {self.service} site at a time: {', '.join(sorted(bases))}")
         base = bases.pop()
         root = self._dataset(kb, base, how)
         work = _origin_or(root)            # a shared clone's ingests go to the owner's dataset
-        indico.ingest(work, urls, how.options)
+        m.ingest(work, urls, how.options)
         if work != root:
             import datalad.api as dl
             dl.update(dataset=str(root), how="merge", result_renderer="disabled", on_failure="ignore")
-        from . import datasets
-        rec = datasets.describe(kb, [str(root)], how.title or indico.host(base), how.summary or
-                                f"Categories and events of the Indico site {base}, with their files "
-                                "(git-annex-remote-indico).", check=how.check, kind=self.name,
-                                extra={"service": base})
+        rec = datasets.describe(kb, [str(root)], how.title or m.host(base), how.summary or self._summary(base),
+                                check=how.check, kind=self.name, extra={"service": base})
         if work != root:
             datasets.remember(rec.data["source_id"], root)
-        return rec
+        return rec, root
+
+    def _summary(self, base: str) -> str:
+        raise NotImplementedError
 
     def _dataset(self, kb, base: str, how) -> Path:
-        """The site's dataset here: --target, or the one this store's indico source for the site has here,
-        else made (shared if asked) at --target or in the source directory."""
-        from . import datasets, indico, sharing
+        """The site's dataset here: --target, or the one this store's source of this type for the site has
+        here, else made (shared if asked) at --target or in the source directory."""
+        from . import datasets, sharing
         if how.target is None:
             for rec in kb.items.values():
                 if (rec.kind == "source" and rec.data.get("source_type") == self.name
@@ -272,24 +291,82 @@ class IndicoType(DataladType):
                         return here
         dest = Path(how.target).expanduser().absolute() if how.target else (
             self._shared_dir(kb, base) if how.shared
-            else datasets.source_dir(kb.cfg.raw, self.name) / indico.host(base))
+            else datasets.source_dir(kb.cfg.raw, self.name) / self._dirname(base))
         if dest.is_dir() and (dest / ".git").exists():
-            if base not in indico.sites(dest) and indico.sites(dest):
-                raise KBError(f"{dest} is the dataset of another Indico site ({', '.join(indico.sites(dest))})")
+            have = self._mod().sites(dest)
+            if base not in have and have:
+                raise KBError(f"{dest} is the dataset of another {self.service} site ({', '.join(have)})")
             return dest.resolve()
-        indico.need()
+        self._mod().need()
         for line in sharing.create(dest, how.group, shared=how.shared):
             _tell(line)
         return dest.resolve()
 
     def _dirname(self, url):
-        from .indico import host
-        return host(url)
+        return self._mod().host(url)
 
     def _extra(self, root):
-        from .indico import sites
-        found = sites(root)
+        found = self._mod().sites(root)
         return {"service": found[0]} if found else {}
+
+
+class IndicoType(ServiceType):
+    """The DataLad dataset of an Indico site, made and filled by git-annex-remote-indico (see kb.indico)."""
+    name, module, service = "indico", "indico", "Indico"
+    label = ("the DataLad dataset of an Indico site: the URL of a site, category or event (ingested into the "
+             "site's dataset, made if needed), or such a dataset")
+    not_url = "not an Indico URL (no host label 'indico')"
+
+    @property
+    def options(self):
+        from .indico import OPTIONS
+        return OPTIONS
+
+    def _summary(self, base):
+        return f"Categories and events of the Indico site {base}, with their files (git-annex-remote-indico)."
+
+
+class DocdbType(ServiceType):
+    """The DataLad dataset of a DocDB site, filled by git-annex-remote-docdb; its documents become items
+    (see kb.docdb)."""
+    name, module, service = "docdb", "docdb", "DocDB"
+    label = ("the DataLad dataset of a DocDB site: the URL of a document, topic, event, author or search of the "
+             "site (ingested into the site's dataset, made if needed; its documents become items), or such a "
+             "dataset")
+    not_url = "not a DocDB URL (no DocDB script, such as ShowDocument or ListBy, under a cgi-bin directory)"
+
+    @property
+    def options(self):
+        from .docdb import OPTIONS
+        return OPTIONS
+
+    def _summary(self, base):
+        return (f"Documents of the DocDB site {base}, every version seen, with their files "
+                "(git-annex-remote-docdb).")
+
+    def add(self, kb, targets, how):
+        from . import docdb
+        docdb.check_options(how.options)
+        urls = [t for t in targets if not Path(t).expanduser().exists()]
+        if not urls:
+            return super().add(kb, targets, how)
+        rec, root = self._ingest(kb, targets, urls, how)
+        rec = docdb.add_selections(kb, rec, urls, how.options)
+        done = docdb.import_selections(kb, rec, root, urls, how.options)
+        _tell(done.summary())
+        for f in done.failed[:10]:
+            _tell(f"text not extracted: {f}")
+        return rec
+
+    def update(self, kb, rec):
+        from . import docdb
+        root = self.locate(kb, rec)
+        if root is None:
+            raise KBError(f"{rec.id} is not on this machine (kb source clone {rec.id})")
+        done = docdb.update(kb, rec, root)
+        for f in done.failed[:10]:
+            _tell(f"text not extracted: {f}")
+        return done.summary()
 
 
 class GitType(DataladType):
@@ -365,7 +442,8 @@ class FilesystemType(SourceType):
         return filesystem_path(kb, rec.data["source_id"])
 
 
-TYPES: dict[str, SourceType] = {t.name: t for t in (DataladType(), IndicoType(), GitType(), FilesystemType())}
+TYPES: dict[str, SourceType] = {t.name: t for t in (DataladType(), IndicoType(), DocdbType(), GitType(),
+                                                     FilesystemType())}
 
 
 def _tell(line: str) -> None:
@@ -393,11 +471,11 @@ def containing(kb: Store, path: Path) -> tuple[Item, Path] | None:
                 best = (rec, root.resolve())
     if best:
         return best
-    from . import datasets, indico
+    from . import datasets
     root = datasets.dataset_root(path.parent)
     if root is None:
         return None
-    kind = "indico" if indico.sites(root) else "datalad"
+    kind = datasets.annex_kind(root)
     return datasets.ensure_source(kb, root, kind), root
 
 
@@ -478,6 +556,8 @@ def types_table() -> list[dict]:
     from . import datasets
     needs = {"datalad": datasets.available(), "indico": datasets.available() or (
         None if shutil.which("git-indico") else "git-annex-remote-indico is not installed"),
+        "docdb": datasets.available() or (
+        None if shutil.which("git-docdb") else "git-annex-remote-docdb is not installed"),
         "git": None if shutil.which("git") else "git is not on PATH", "filesystem": None}
     return [{"interface": "item", "type": t.name, "status": "implemented", "available": needs.get(t.name) is None,
              "what": t.label + ("" if t.guessable else " (never guessed)"),
@@ -510,6 +590,29 @@ def add(kb: Store, targets: list[str], source_type: str | None = None, title: st
                       + (f" (they take: {', '.join(t.options)})" if t.options else ""))
     how = Adding(title, summary, check, name, Path(target).expanduser() if target else None, shared, group, options)
     return t.add(kb, targets, how)
+
+
+def updatable(kb: Store) -> list[Item]:
+    """The source items kb can bring up to date with what they are made from (kb source update)."""
+    return [r for r in kb.items.values() if r.kind == "source" and r.data.get("source_type") == "docdb"
+            and r.data.get("selections")]
+
+
+def update(kb: Store, refs: list[str]) -> list[tuple[Item, str]]:
+    """Bring the sources REFS (default: every one that can be) up to date: each with what was done."""
+    recs = [kb.get(r) for r in refs] if refs else updatable(kb)
+    if not recs:
+        raise KBError("no source here can be updated (kb source update is for docdb sources, made with "
+                      "kb source add URL)")
+    out = []
+    for rec in recs:
+        if rec.kind != "source":
+            raise KBError(f"{rec.id} is a {rec.kind}, not a source (kb source list)")
+        t = TYPES.get(rec.data.get("source_type"))
+        if t is None:
+            raise KBError(f"{rec.id}: no source type {rec.data.get('source_type')!r} here")
+        out.append((rec, t.update(kb, rec)))
+    return out
 
 
 def share(kb: Store | None, target: str, source_type: str | None = None, group: str | None = None,

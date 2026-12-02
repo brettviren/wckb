@@ -84,6 +84,251 @@
     },
     "version": {
       "type": "string"
+    },
+    "docdb": {
+      "description": "For a document taken from a DocDB site (a docdb source): which document and version it is there, and where it is in the site's taxonomy (topics, events, type), as DocDB gives them. A new version, or a change to a version's information, makes a new item that supersedes this one.",
+      "type": "object",
+      "properties": {
+        "site": {
+          "description": "The site: the URL of its scripts (https://docs.dunescience.org/cgi-bin/sso).",
+          "$ref": "common.json#/$defs/url"
+        },
+        "project": {
+          "description": "The site's short project name (DUNE), as in DUNE-doc-12345.",
+          "type": "string"
+        },
+        "docid": {
+          "description": "The document's number on the site.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "version": {
+          "description": "The version this item is.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "modified": {
+          "description": "The version's date and time as DocDB gives it; DocDB changes it when the version's information is edited, and a change makes a new item.",
+          "type": "string"
+        },
+        "doctype": {
+          "description": "The document type (DocDB's own, such as Talks or Technical Notes).",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "topics": {
+          "description": "The topics it is filed under, each with its path from the top of the site's tree of topics.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "path": {
+                "description": "The names of the topics from the top down to this one.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "events": {
+          "description": "The events (meetings, conferences) it belongs to.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "group": {
+                "description": "The event group's number.",
+                "type": "integer"
+              },
+              "start": {
+                "type": "string"
+              },
+              "end": {
+                "type": "string"
+              },
+              "location": {
+                "type": "string"
+              },
+              "url": {
+                "$ref": "common.json#/$defs/url"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "authors": {
+          "description": "The authors, in order, with their numbers on the site.",
+          "type": "array",
+          "items": {
+            "description": "An author.",
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "submitter": {
+          "description": "Who submitted the version.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "keywords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "groups": {
+          "description": "The site's groups that may view it (Public: anyone).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "files": {
+          "description": "The version's files; the item's original renditions are these, in the site's dataset.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "main": {
+                "type": "boolean"
+              },
+              "rendition": {
+                "description": "The name of the rendition that is this file.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "xrefs": {
+          "description": "Other documents it refers to.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "docid": {
+                "type": "integer"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "project": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "docid"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "references": {
+          "description": "Where it was published (journal references).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "citation": {
+                "type": "string"
+              },
+              "journal": {
+                "type": "string"
+              },
+              "volume": {
+                "type": "string"
+              },
+              "page": {
+                "type": "string"
+              },
+              "url": {
+                "$ref": "common.json#/$defs/url"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "note": {
+          "description": "The version's note (what changed).",
+          "type": "string"
+        },
+        "publication": {
+          "description": "Free-form publication information.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "site",
+        "docid",
+        "version"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [

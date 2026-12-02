@@ -7,7 +7,9 @@ the store through them.
 """
 
 import json
+import os
 import re
+import shlex
 from pathlib import Path
 
 from . import schema, content
@@ -241,9 +243,10 @@ def add(kb: Store, kind: str, sources: list[str], fields: dict, *, mode: str = "
         found.take(metadata.for_identifiers(fields.get("identifiers", {})))
     sources = [found.instead.get(s, s) for s in sources]
     known = {**found.fields.get("identifiers", {}), **fields.get("identifiers", {})}
-    if known and not force and find_by_identifier(kb, known):     # before anything is copied or committed
-        raise KBError(f"already in this store as {', '.join(find_by_identifier(kb, known))} (same identifier); "
-                      "use --force to add anyway")
+    replaced = set(fields.get("supersedes") or ())         # a new version may share its old one's identifiers
+    if known and not force and set(find_by_identifier(kb, known)) - replaced:   # before anything is copied
+        raise KBError(f"already in this store as {', '.join(sorted(set(find_by_identifier(kb, known)) - replaced))} "
+                      "(same identifier); use --force to add anyway")
     with kb.tx():
         # first what each source is (fetched, its type, what it says of itself), so a duplicate is refused
         # before anything is copied or committed; then where its content goes
@@ -271,6 +274,9 @@ def add(kb: Store, kind: str, sources: list[str], fields: dict, *, mode: str = "
             elif not is_url:
                 path = Path(src).expanduser()
                 if not path.is_file():
+                    if path.is_symlink() and ".git/annex/objects/" in os.readlink(path):
+                        raise KBError(f"{src}: the annexed file's content is not here; "
+                                      f"datalad get {shlex.quote(src)} (or git annex get) first")
                     raise KBError(f"no such file: {src}")
             mtype = content.sniff(path, filename, said) if path is not None else content.media_type(filename)
             if guess and path is not None and not got:
@@ -281,7 +287,7 @@ def add(kb: Store, kind: str, sources: list[str], fields: dict, *, mode: str = "
         guessed = {k: v for k, v in found.fields.items() if kind == "document" or k not in _DOCUMENT_ONLY}
         ids = {**guessed.get("identifiers", {}), **fields.get("identifiers", {})}
         if ids and not force:
-            dup = find_by_identifier(kb, ids)
+            dup = [d for d in find_by_identifier(kb, ids) if d not in replaced]
             if dup:
                 raise KBError(f"already in this store as {', '.join(dup)} (same identifier); use --force to add anyway")
         renditions = []

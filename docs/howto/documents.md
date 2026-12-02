@@ -15,6 +15,11 @@ kb add ~/Downloads/noise-update.pdf \
   --extract
 ```
 
+If kb has the site as an Indico source, the file is already registered in
+the site's dataset: `datalad get` it there and `kb add` it from there, so
+it stays in the dataset (see [indico](indico.md#text-of-the-files)).
+DocDB documents become items by themselves (see [docdb](docdb.md)).
+
 **A paper on arXiv.** Give its URL (the abstract page or the PDF); `kb`
 asks arXiv for the rest and adds the PDF:
 

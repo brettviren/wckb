@@ -399,7 +399,9 @@ Views should pin their environment (`pixi.lock`, `uv.lock`,
   two by reciprocal rank.
 - **What is indexed is items, never whole sources.** An Indico site's
   dataset, a DataLad dataset or a filesystem tree is not indexed; the items
-  that use files from them are. Each item's head (title, summary,
+  that use files from them are. A DocDB source makes an item of each
+  document its selections find, so what is indexed is the part of the
+  site's taxonomy the store asked for. Each item's head (title, summary,
   subjects) is one row of `fts`, and each chunk (about 1500 characters) of
   each of its text renditions is another, with the head's words repeated
   so a query can match words of both. A hit names its rendition, and for

@@ -120,8 +120,9 @@ URL downloads follow the same pattern: `sources.url.dir`, by default
 
 An Indico site becomes a DataLad dataset filled by
 [git-annex-remote-indico](https://github.com/brettviren/git-annex-remote-indico)
-(install it: `uv tool install git+https://github.com/brettviren/git-annex-remote-indico`).
-Give `kb source add` the URL of a category or event:
+(kb's `indico` extra). The how-to [indico](indico.md) has the whole story,
+including how to make talks' files searchable. In short, give
+`kb source add` the URL of a category or event:
 
 ```
 kb source add https://indico.bnl.gov/category/201/ -o since=2025-01-01
