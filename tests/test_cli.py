@@ -226,3 +226,27 @@ def test_cli_tree():
     assert [c["name"] for c in node["commands"]] == ["search", "tree"]
     assert node["commands"][1]["options"][0] == {"option": "-o, --options", "help": "Show each command's options.",
                                                  "required": False}
+
+
+def test_ls_order(root):
+    """kb ls: by title; -t newest first; -r reverses either; -l shows when each was created."""
+    ids = {}
+    for title in ["beta", "Alpha", "gamma"]:                       # made in this order
+        r = run(root, "new", "observation", "--title", title, "--summary", f"About {title}.",
+                "--by", "A. Colleague", "--how", "verbal", "--text", title)
+        ids[title] = r.output.split()[0]
+
+    def listed(*args):
+        return [line.split()[0] for line in run(root, "ls", "--kind", "observation", *args).output.splitlines()
+                if not line.startswith(" ")]
+
+    by_title = [ids["Alpha"], ids["beta"], ids["gamma"]]
+    newest = [ids["gamma"], ids["Alpha"], ids["beta"]]
+    assert listed() == by_title
+    assert listed("-r") == by_title[::-1]
+    assert listed("-t") == newest
+    assert listed("-t", "-r") == newest[::-1]
+    assert listed("-t", "--limit", "1") == [ids["gamma"]]
+    long = run(root, "ls", "-l", "--kind", "observation").output.splitlines()
+    assert long[0].split()[0] == ids["Alpha"] and long[0].split()[4][2] == ":"     # date, then HH:MM
+    assert long[1].strip() == "About Alpha."

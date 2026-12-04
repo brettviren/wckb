@@ -5,6 +5,7 @@ No data processing lives here: see items, authoring, checks, index, build...
 
 import functools
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -148,7 +149,9 @@ class TopGroup(Group):
                     formatter.write_dl(rows)
 
 
-@click.group(cls=TopGroup, context_settings={"help_option_names": ["-h", "--help"]})
+# Help fills the terminal's width (click's default stops at 80 columns); subcommands inherit it.
+@click.group(cls=TopGroup, context_settings={"help_option_names": ["-h", "--help"],
+                                             "max_content_width": shutil.get_terminal_size().columns})
 @click.option("-C", "--kb", "root", type=click.Path(file_okay=False, path_type=Path),
               envvar="KB_ROOT", help="Store directory, whatever the store context says.")
 @click.option("--context", "context_name", metavar="NAME",
@@ -1214,7 +1217,9 @@ def open_cmd(c, ref, text, print_only, no_fetch):
 @click.option("--since", help="Created on or after (date).")
 @click.option("--all", "include_old", is_flag=True, help="Include superseded and retracted items.")
 @click.option("--limit", type=int)
-@click.option("-l", "--long", is_flag=True, help="Show summaries.")
+@click.option("-l", "--long", is_flag=True, help="Show when each item was created (local time) and its summary.")
+@click.option("-t", "by_time", is_flag=True, help="Order by when items were created, newest first.")
+@click.option("-r", "--reverse", is_flag=True, help="Reverse the order (with -t: oldest first).")
 @click.option("--tag", "tags", multiple=True, help="Only items with this tag (repeatable: all of them).")
 @click.option("--subjects", is_flag=True, help="List subject paths in use, with counts.")
 @click.option("--tags", "list_tags", is_flag=True, help="List tags in use, with counts.")
@@ -1222,9 +1227,13 @@ def open_cmd(c, ref, text, print_only, no_fetch):
 @click.option("--in", "only", multiple=True, help="Also list this neighbor store (repeatable).")
 @click.option("--json", "json_out", is_flag=True)
 @pass_ctx
-def ls_cmd(c, kind, subject, runs, status, since, include_old, limit, long, tags, subjects, list_tags, reach, only,
-           json_out):
-    """List items (current ones unless --all), newest first."""
+def ls_cmd(c, kind, subject, runs, status, since, include_old, limit, long, by_time, reverse, tags, subjects,
+           list_tags, reach, only, json_out):
+    """List items (current ones unless --all), by title; -t: newest first; -r reverses.
+
+    As with ls, --limit takes the first ones of the listing:
+    kb ls -t --limit 10 lists the ten newest items.
+    """
     from . import query
     from .context import parse_run_window
     kb = c.kb
@@ -1235,17 +1244,18 @@ def ls_cmd(c, kind, subject, runs, status, since, include_old, limit, long, tags
         for subj, n in counts.items():
             click.echo(f"{n:>5}  {subj}")
         return
+    order = "time" if by_time else "title"
     if reach or only:
         from .federated import ls
         rows = ls(kb, reach, list(only), kind=kind, subject=subject, runs=parse_run_window(runs), status=status,
-                  include_old=include_old, since=since, limit=limit, tags=tags)
+                  include_old=include_old, since=since, limit=limit, tags=tags, order=order, reverse=reverse)
         if json_out:
             return ui.emit_json(rows)
-        return ui.item_list(rows, long, with_store=True)
-    rows = query.ls(kb, kind, subject, parse_run_window(runs), status, include_old, since, limit, tags)
+        return ui.item_list(rows, long, with_store=True, created=long)
+    rows = query.ls(kb, kind, subject, parse_run_window(runs), status, include_old, since, limit, tags, order, reverse)
     if json_out:
         return ui.emit_json(rows)
-    ui.item_list(rows, long)
+    ui.item_list(rows, long, created=long)
 
 
 @command(main, "search", no_args_is_help=True)

@@ -73,6 +73,186 @@ on the dataset.
 `kb rendition path ID#original` gives a local file, fetching the content
 (`datalad get`) when needed.
 
+## Start a new dataset
+
+kb describes datasets; it doesn't make them. To start one that doesn't
+exist yet, make it with DataLad, then describe it:
+
+```
+datalad create /data/0/bviren/datalad/wire-cell
+kb source add /data/0/bviren/datalad/wire-cell --title "Wire-Cell documents" \
+   --summary "Papers, notes and slides about Wire-Cell, kept in a DataLad dataset."
+```
+
+Plain `datalad create` puts every file in the annex, which suits documents.
+(`-c text2git` keeps text files in git instead; avoid it when you will
+import files, below.) The new dataset has no remote, so the source item has
+only this machine's path. Other stores can't clone it until it is published
+somewhere, as below.
+
+### Publish it on GitHub
+
+`datalad create-sibling-github` makes the GitHub repository for you, but it
+needs a GitHub token. You can do without one: make the repository yourself,
+add it as a remote and push over SSH.
+
+1. **Make an empty repository.** Use one of these:
+   - On the web: <https://github.com/new>, named `wire-cell`. Leave it empty:
+     no README, license or `.gitignore`. Those would start a history that
+     isn't the dataset's.
+   - With `gh` (it uses its own login, `gh auth login` in the browser, not
+     a token you make):
+
+     ```
+     gh repo create USER/wire-cell --private
+     ```
+
+2. **Add it as a remote**, by its SSH URL, so pushing uses your SSH key:
+
+   ```
+   cd /data/0/bviren/datalad/wire-cell
+   git remote add origin git@github.com:USER/wire-cell.git
+   ```
+
+   `gh` can do steps 1 and 2 in one, from the dataset:
+   `gh repo create USER/wire-cell --private --source . --remote origin`.
+   (It adds the HTTPS or SSH URL, whichever `gh config get git_protocol`
+   says.) A repository that already exists can be added by its URL from
+   `gh repo view USER/wire-cell --json sshUrl -q .sshUrl`.
+
+3. **Push with DataLad**, not `git push`, so that the `git-annex` branch
+   goes too. That branch says where each file's content is:
+
+   ```
+   datalad push --to origin
+   ```
+
+   With plain git, push both branches: `git push -u origin main git-annex`
+   (your branch may be `master`).
+
+4. **Tell kb.** Run `kb source add` again: it records the dataset's git
+   remotes in the source item it already has. Or give a URL yourself, such as
+   the HTTPS one, which anyone can clone from when the repository is public.
+   kb checks with `git ls-remote` that the URL holds the dataset, so push
+   first. For a private repository, record the SSH URL; an HTTPS URL would
+   need a login.
+
+   ```
+   kb source add /data/0/bviren/datalad/wire-cell
+   kb source add /data/0/bviren/datalad/wire-cell https://github.com/USER/wire-cell.git
+   kb source show src-…     # url: ...
+   ```
+
+**GitHub holds no annexed content.** It has the file names, the history
+and the `git-annex` branch, but the files' bytes stay here. A clone made
+from GitHub can `datalad get` a file only from a remote that has it and
+that the clone can reach. To share the bytes too, keep them in an `rsync`
+special remote on a computer you reach by SSH (it needs only rsync and
+SSH, not git-annex), and make pushes to GitHub depend on it:
+
+```
+git annex initremote store type=rsync rsyncurl=other:datalad/wire-cell-annex \
+    encryption=none autoenable=true
+datalad siblings configure -s origin --publish-depends store
+datalad push --to origin           # content to store first, then git to GitHub
+```
+
+A special remote's settings travel in the `git-annex` branch, and
+`autoenable=true` turns it on in every new clone. So `datalad clone
+https://github.com/USER/wire-cell.git` followed by `datalad get` fetches
+from `store`, for anyone whose SSH login works on `other`.
+
+## Fill a dataset with files from another computer
+
+Say a directory of documents is on another computer that you reach by SSH
+(`scp other:wire-cell-docs/* .` works). There are two ways to get them into
+the dataset: copy the files in, or leave them there and let git-annex fetch
+them over SSH when someone needs them. Either way, each document then
+becomes an item with `kb add`.
+
+### Copy the files into the dataset
+
+```
+cd /data/0/bviren/datalad/wire-cell
+mkdir -p docs
+scp -r 'other:wire-cell-docs/*' docs/
+datalad save -m "Add Wire-Cell documents copied from other" docs
+```
+
+The dataset now holds the files. Then add one item per document. kb reads
+what it can from each PDF (title, authors, date, DOI, an arXiv ID) and says
+what is still missing:
+
+```
+for f in docs/*.pdf; do
+  kb add "$f" --set doctype=paper
+done
+kb add docs/2024-ws-talk.pdf --set doctype=presentation --title "..." --creators "A. Person" --date 2024-05-02
+```
+
+Each item refers to the file in the dataset (`kb show ID`: "DataLad
+dataset wire-cell: docs/..."). For a single file, `kb add FILE --target
+/data/0/bviren/datalad/wire-cell/docs/` copies it in and runs `datalad
+save` for you.
+
+### Leave the files there: the other computer as a remote
+
+git-annex has no `scp` remote, but it moves files over SSH by itself: any
+git-annex repository reachable by SSH is a remote. (Its `rsync` special
+remote also works over SSH, but holds files under git-annex's own names, as
+a backup copy; it can't take in an existing directory.)
+
+If DataLad (or just git-annex) is installed on the other computer, make the
+directory a dataset there, in place. The files don't move:
+
+```
+ssh other
+cd wire-cell-docs
+datalad create --force .          # or: git init && git annex init && git annex add . && git commit -m Documents
+datalad save -m "Wire-Cell documents"
+exit
+```
+
+Then, here, clone it into your dataset as a subdataset, by its SSH URL:
+
+```
+cd /data/0/bviren/datalad/wire-cell
+datalad clone -d . other:wire-cell-docs docs-other
+```
+
+The clone has the file names and no content. kb needs a file's content
+when it is added (to hash it and read its text), so get it, add, and drop
+it again if you like; the other computer keeps its copy:
+
+```
+datalad get docs-other/paper.pdf
+kb add docs-other/paper.pdf --set doctype=paper
+datalad drop docs-other/paper.pdf
+kb rendition path ID#original     # later: fetched over SSH again
+```
+
+The subdataset is a source of its own (`kb source list`), whose URL is
+`other:wire-cell-docs`, so only people who can log in there can get its
+files. To bring new documents: `datalad save` on the other computer, then
+`datalad update --how merge docs-other` here.
+
+If nothing can be installed on the other computer, mount it with `sshfs`
+and import from the mount, with a `directory` special remote:
+
+```
+sshfs other:wire-cell-docs /mnt/other-docs
+cd /data/0/bviren/datalad/wire-cell
+git annex initremote other-docs type=directory directory=/mnt/other-docs importtree=yes encryption=none
+git annex import --no-content main:docs-other --from other-docs     # your branch: master or main
+git merge --allow-unrelated-histories other-docs/main -m "Import Wire-Cell documents from other"
+```
+
+`git annex get` then copies from the mount when it is mounted, and only
+then. git-annex doesn't trust an import remote to keep a file (someone may
+change it there), so it won't drop the only other copy without `--force`.
+Re-run the `import` and `merge` to bring changes. Unless the mount must be
+avoided, prefer the subdataset.
+
 ## Sharing: knowledge sets carry their sources
 
 A knowledge set, bundle, push or pull always includes the source items its

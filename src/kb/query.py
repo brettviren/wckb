@@ -12,9 +12,27 @@ from .items import Store
 
 
 
+#: How kb ls can order items: by creation time (newest first) or by title (A to Z).
+ORDERS = ("time", "title")
+
+
+def ordered(rows: list[dict], order: str = "time", reverse: bool = False) -> list[dict]:
+    """ROWS by creation time, newest first, or by title (case ignored, then ID); REVERSE turns it around.
+
+    Creation times are to the second, so ties are common: give ROWS oldest written first (as ls below
+    reads them) and items made in the same second keep that order.
+    """
+    if order == "title":
+        return sorted(rows, key=lambda r: ((r.get("title") or "").casefold(), r["id"]), reverse=reverse)
+    if order != "time":
+        raise ValueError(f"unknown order {order!r}")
+    oldest = sorted(rows, key=lambda r: r.get("created_at") or "")       # stable: ties stay as written
+    return oldest if reverse else oldest[::-1]
+
+
 def ls(kb: Store, kind=None, subject=None, runs=None, status=None, include_old=False,
-       since=None, limit=None, tags=()) -> list[dict]:
-    """Items by facets, newest first; TAGS: items with every one of these tags."""
+       since=None, limit=None, tags=(), order="time", reverse=False) -> list[dict]:
+    """Items by facets, newest first (or as ORDER says, see ordered); TAGS: items with every one of these tags."""
     q = """SELECT DISTINCT i.id, i.kind, json_extract(i.json, '$.title') AS title,
                   json_extract(i.json, '$.summary') AS summary, json_extract(i.json, '$.status') AS status,
                   json_extract(i.json, '$.access') AS access, i.created_at, i.updated_at
@@ -42,8 +60,8 @@ def ls(kb: Store, kind=None, subject=None, runs=None, status=None, include_old=F
         args.append(tag)
     if where:
         q += " WHERE " + " AND ".join(where)
-    q += " ORDER BY i.created_at DESC"
-    rows = [dict(r) for r in kb.conn.execute(q, args)]
+    q += " ORDER BY i.created_at, i.rowid"                              # oldest first, ties as written
+    rows = ordered([dict(r) for r in kb.conn.execute(q, args)], order, reverse)
     for r in rows:
         r["current"] = int(kb.is_current(r["id"]))
     if not include_old:

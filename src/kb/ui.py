@@ -24,10 +24,23 @@ def emit_json(obj) -> None:
     click.echo(json.dumps(obj, indent=2, default=str, ensure_ascii=False))
 
 
-def item_line(row, show_current: bool = True, store: str | None = None) -> str:
-    """One line per item: [store] id kind status title (summary on --long)."""
+def local_time(stamp: str | None) -> str:
+    """An ISO UTC timestamp (2026-12-02T20:37:49Z) as local time to the minute, as ls -l shows times."""
+    from datetime import datetime
+    if not stamp:
+        return "-"
+    try:
+        return datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %H:%M")
+    except ValueError:
+        return stamp
+
+
+def item_line(row, show_current: bool = True, store: str | None = None, created: bool = False) -> str:
+    """One line per item: [store] id kind status [created] title (summary on --long)."""
     get = row.get if isinstance(row, dict) else (lambda k, d=None: row[k] if k in row.keys() else d)
     status = get("status") or "-"
+    if created:
+        status = f"{status:<10} {local_time(get('created_at')):<16}"
     mark = "" if not show_current or get("current", 1) else "  [superseded]"
     prefix = f"{store + ':':<12} " if store else ""
     also = get("also_in")
@@ -36,9 +49,9 @@ def item_line(row, show_current: bool = True, store: str | None = None) -> str:
     return f"{prefix}{get('id'):<16} {get('kind'):<11} {status:<10} {get('title')}{mark}"
 
 
-def item_list(rows, long: bool = False, with_store: bool = False) -> None:
+def item_list(rows, long: bool = False, with_store: bool = False, created: bool = False) -> None:
     for r in rows:
-        click.echo(item_line(r, store=r.get("store") if with_store else None))
+        click.echo(item_line(r, store=r.get("store") if with_store else None, created=created))
         if long:
             summary = r["summary"] if not isinstance(r, dict) else r.get("summary")
             click.echo(f"{'':<16} {summary}")

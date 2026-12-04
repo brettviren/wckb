@@ -47,7 +47,7 @@ Everyday:
   new        Make a new item of KIND.
   show       One item: facts, links, where the material is, an excerpt (sets: as a tree).
   open       Open an item's file with the application your desktop uses for its type.
-  ls         List items (current ones unless --all), newest first.
+  ls         List items (current ones unless --all), by title; -t: newest first; -r reverses.
   search     Search titles, summaries, subjects and the text of items (words; a trailing * matches a
              prefix).
   context    What the KB knows about a subject, an item, or some words; compact markdown for LLMs.
@@ -347,7 +347,10 @@ Options:
 ```
 Usage: kb ls [OPTIONS]
 
-  List items (current ones unless --all), newest first.
+  List items (current ones unless --all), by title; -t: newest first; -r reverses.
+
+  As with ls, --limit takes the first ones of the listing: kb ls -t --limit 10 lists the ten newest
+  items.
 
 Options:
   --kind [observation|document|dataset|config|snapshot|software|topic|view|person|policy|kset|asset|source]
@@ -357,7 +360,9 @@ Options:
   --since TEXT                    Created on or after (date).
   --all                           Include superseded and retracted items.
   --limit INTEGER
-  -l, --long                      Show summaries.
+  -l, --long                      Show when each item was created (local time) and its summary.
+  -t                              Order by when items were created, newest first.
+  -r, --reverse                   Reverse the order (with -t: oldest first).
   --tag TEXT                      Only items with this tag (repeatable: all of them).
   --subjects                      List subject paths in use, with counts.
   --tags                          List tags in use, with counts.
@@ -661,8 +666,8 @@ Usage: kb item link [OPTIONS] REF {supports|contradicts|refines|alternative-to|c
 
   Link REF to OTHER by RELATION (what REF is to OTHER); OTHER shows it under the inverse name.
 
-      Relations:
-        supports        gives evidence or an argument for it (seen from the other: supported by)
+  Relations:
+    supports        gives evidence or an argument for it (seen from the other: supported by)
     contradicts     disagrees with it (seen from the other: contradicted by)
     refines         adds detail to it, or narrows it (seen from the other: refined by)
     alternative-to  can be used instead of it (seen from the other: alternative to)
@@ -672,10 +677,9 @@ Usage: kb item link [OPTIONS] REF {supports|contradicts|refines|alternative-to|c
     cites           refers to it (seen from the other: cited by)
     same-as         is the same thing, described twice (seen from the other: same as)
 
-        kb item link obs-a supports obs-b
-        kb item link obs-lancedb alternative-to obs-sqlite-vec --note "embedded, own storage"
-        kb item links obs-b            # its links, both ways
-      
+    kb item link obs-a supports obs-b
+    kb item link obs-lancedb alternative-to obs-sqlite-vec --note "embedded, own storage"
+    kb item links obs-b            # its links, both ways
 
 Options:
   --note TEXT  Why, in a few words.

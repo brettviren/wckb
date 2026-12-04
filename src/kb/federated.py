@@ -43,10 +43,14 @@ def search(kb: Store, text: str, mode: str = "text", limit: int = 20, include_ol
 
 
 def ls(kb: Store, reach: int = 0, only: list[str] | None = None, **kw) -> list[dict]:
+    """query.ls over this store and its neighbors, in one listing ordered (and limited) as kw says."""
+    order, reverse, limit = kw.pop("order", "time"), kw.pop("reverse", False), kw.pop("limit", None)
     rows = []
-    for label, store in stores(kb, reach, only):
-        rows += [{k: r[k] for k in r.keys() if k != "json"} | {"store": label} for r in query.ls(store, **kw)]
-    return _merge(rows)
+    for label, store in stores(kb, reach, only):     # each store's oldest first, so ties keep the order written
+        rows += [{k: r[k] for k in r.keys() if k != "json"} | {"store": label}
+                 for r in query.ls(store, order="time", reverse=True, **kw)]
+    rows = query.ordered(_merge(rows), order, reverse)
+    return rows[:limit] if limit else rows
 
 
 def context(kb: Store, target: str, runs=None, budget: int = 12000, reach: int = 0,
